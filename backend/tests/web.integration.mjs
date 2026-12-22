@@ -13,7 +13,7 @@ await admin.query('CREATE DATABASE '+name+' TEMPLATE template0');
 let server,db,pool;
 try{
  db=new pg.Client({database:name});await db.connect();
- for(const path of ['v1/001_schema','v1/002_workflows','003_web','004_permissions','005_messages'])
+ for(const path of ['v1/001_schema','v1/002_workflows','003_web','004_permissions','005_messages','006_admin'])
   await db.query(await readFile(new URL('../db/'+path+'.sql',import.meta.url),'utf8'));
  pool=new pg.Pool({database:name,max:1});
  await pool.query('SET ROLE qem_web_v1');
@@ -40,7 +40,11 @@ try{
  assert.deepEqual(JSON.parse(vault(process.env.DATA_KEY).open(row.payload)),inquiry);
  console.log('OK contact, rappel, origine, champs, chiffrement');
  const login={email:'qa@example.invalid',password:randomBytes(20).toString('hex')};
+ await call('admin',undefined,401);
  await call('register',login);
+ await call('admin',undefined,403);
+ await call('admin',{action:'approve',id:randomUUID()},403);
+ const sellerId=(await call('session')).reference;
  assert.equal((await call('session')).email,login.email);
  const previous=cookie;
  await call('logout',{});cookie=previous;assert.equal((await call('session')).email,null);
@@ -59,7 +63,16 @@ try{
  const {id}=await call('publish',lot,201);
  assert.equal((await call('activity'))[0].state,'REVIEW');
  assert.equal((await call('listings')).items.length,0);
- await db.query(await readFile(new URL('../db/approve.sql',import.meta.url),'utf8').then(s=>s.replaceAll(":'lot'","'"+id+"'")));
+ const sellerSession=cookie;
+ await call('register',{email:'admin@example.invalid',password:login.password});
+ const adminId=(await call('session')).reference;
+ await db.query("INSERT INTO market.user_roles(user_id,role) VALUES($1,'ADMIN')",[adminId]);
+ const adminCookie=cookie;
+ assert.equal((await call('admin')).counts.review,'1');
+ await call('admin',{action:'disable',id:adminId},409);
+ await call('admin',{action:'approve',id});
+ await call('admin',{action:'approve',id},409);
+ cookie=sellerSession;
  const [item]=await call('locations');assert.equal(item.id,id);assert.equal(Number(item.lat),4.05);
  assert.equal((await fetch(base+'/api/photo/'+id)).status,200);
  const seller=cookie;
@@ -79,6 +92,27 @@ try{
  await call('messages?id='+thread,undefined,404);
  await call('messages',{thread,body:'Bonjour'},404);
  assert.deepEqual(await call('messages'),[]);
+ cookie=adminCookie;
+ await call('admin',{action:'disable',id:sellerId});
+ cookie=sellerSession;
+ assert.equal((await call('session')).email,null);
+ cookie=adminCookie;
+ await call('admin',{action:'enable',id:sellerId});
+ const support=(await call('admin')).lists.support[0];
+ await call('admin',{action:'process',id:support.id});
+ await call('admin',{action:'resolve',id:support.id});
+ assert.equal((await call('admin')).lists.history.length,5);
+ const ad=await call('contact',{...request,reason:'Publicité'},201);
+ assert.equal((await call('admin')).lists.ads[0].id,ad.id);
+ assert.equal((await call('admin/request?id='+ad.id)).email,undefined);
+ await call('admin',{action:'display',id:ad.id});
+ assert.equal((await call('banners'))[0].id,ad.id);
+ assert.equal((await fetch(base+'/api/banner?id='+ad.id)).status,200);
+ await call('admin',{action:'withdraw',id:ad.id});
+ assert.deepEqual(await call('banners'),[]);
+ assert.equal((await fetch(base+'/api/banner?id='+ad.id)).status,404);
+ console.log('OK publicité : en attente, diffusion, retrait');
+ console.log('OK autorisations, approbation, révocation, traitement et audit');
  console.log('OK conversation acheteur/vendeur, tiers exclu');
  console.log('OK publication, modération, carte, photo, auto-enchère refusée, offre idempotente');
 }finally{

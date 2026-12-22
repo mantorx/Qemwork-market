@@ -323,7 +323,7 @@ const actions={
  },
  profile(){
   if(!account.email)return auth();
-  modal('Mon compte',account.email,button('Messagerie',inbox),button('Activité',actions.activity),button('Favoris sur cet appareil',actions.favorites),button('Abonnements',actions.subscriptions),form([],'Se déconnecter',async()=>{
+  modal('Mon compte',account.email,el('small','Référence du compte : '+account.reference),...(account.admin?[button('Administration',()=>location.assign('/admin'),'primary')]:[]),button('Messagerie',inbox),button('Activité',actions.activity),button('Favoris sur cet appareil',actions.favorites),button('Abonnements',actions.subscriptions),form([],'Se déconnecter',async()=>{
    await post('logout',{});location.reload();
   }));
  },

@@ -119,14 +119,23 @@ if(location.pathname==='/'){
  const photos=['Engins de terrassement','Carrelage et sanitaires','Outillage professionnel','Profilés en acier','Professionnels du bâtiment'].map((alt,i)=>{
   const img=el('img');img.src='/media/'+(36+i)+'.webp';img.alt=alt;$('#adPhotos').append(img);return img;
  });
+ get('banners').then(items=>{
+  if(!items.length)return;
+  const banners=items.map(({id})=>{
+   const img=el('img');img.src='/api/banner?id='+id;img.alt='Publicité';return img;
+  });
+  photos.splice(0,photos.length,...banners);$('#adPhotos').replaceChildren(...photos);
+  $('.adbar small').textContent='Publicité · Visuels des annonceurs';
+  currentAd=0;refreshAd();
+ }).catch(()=>{});
  let currentAd=0,stopped=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const pause=$('#adPause');
  function refreshAd(){
   photos.forEach((img,i)=>{img.classList.toggle('active',i===currentAd);img.setAttribute('aria-hidden',i!==currentAd)});
-  pause.textContent=(currentAd+1)+' / 5 · '+(stopped?'Reprendre':'Pause');
+  pause.textContent=(currentAd+1)+' / '+photos.length+' · '+(stopped?'Reprendre':'Pause');
  }
  pause.onclick=()=>{stopped=!stopped;refreshAd()};refreshAd();
- setInterval(()=>{if(!stopped&&!document.hidden){currentAd=(currentAd+1)%5;refreshAd()}},6100);
+ setInterval(()=>{if(!stopped&&!document.hidden){currentAd=(currentAd+1)%photos.length;refreshAd()}},6100);
  const observer=new IntersectionObserver(entries=>{
   for(const item of entries)if(item.isIntersecting){item.target.classList.add('rise');observer.unobserve(item.target)}
  });

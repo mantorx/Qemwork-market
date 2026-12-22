@@ -1,0 +1,2 @@
+# Console de gestion
+[Contrat HTTP](../../backend/docs/ADMIN.md). Accès /admin avec session ADMIN ; rôle recalculé par le serveur. Actions confirmées avant écriture. Ne pas afficher les coordonnées, le contenu des conversations privées ou les documents originaux. Les demandes et visuels ne sont pas publiés automatiquement.

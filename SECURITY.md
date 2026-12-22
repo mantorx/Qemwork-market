@@ -16,3 +16,6 @@ Avant ouverture publique : rotation des secrets partagés, coffre de clés et sa
 
 ## Qemat
 Le dialogue reste local sauf demande confirmée. Limites : trois pièces de 2 Mo, validation du contenu, conversion en worker à durée et mémoire JS limitées, sans conservation des originaux. Les données restent chiffrées et ne sont pas publiées. La détection des informations sensibles est partielle. Un worker n’est pas une isolation système ; prévoir analyse antivirus et traitement cloisonné avant exposition publique.
+
+## Console
+Rôle ADMIN contrôlé côté serveur à chaque requête. Pas de promotion par API. Les comptes administrateurs ne peuvent pas être suspendus depuis la console. Les décisions et leur journalisation sont transactionnelles. Le premier accès exige une attribution explicite par le propriétaire de la base. Vérifier le titulaire hors application car les adresses locales ne sont pas certifiées.

@@ -23,3 +23,6 @@ Les premières consignes séparaient le modèle SQL, le catalogue et les parcour
 - Limites : voir [exploitation](README.md). Google et SMTP nécessitent leurs identifiants ; aucun prestataire financier n’est configuré. Le site local ne doit pas être présenté comme un service de paiement en production.
 ## Parcours complémentaires
 Les fiches illustrées permettent de comprendre les sept produits de chaque catégorie sans créer de fausses offres. Pour une annonce publiée, la messagerie permet de poser une question au vendeur sans afficher ses coordonnées. La carte ne demande la localisation que sur action explicite. Le journal et les pages sécurité, conditions, confidentialité et IA sont accessibles sans compte.
+
+## Gestion du marché
+Les administrateurs vérifient les annonces, gèrent les comptes ordinaires et suivent les dossiers Qemat et publicitaires. Un historique permet de retracer les décisions. L’affichage éditorial d’un visuel ne vaut pas preuve de paiement.

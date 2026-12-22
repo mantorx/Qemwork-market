@@ -1,0 +1,112 @@
+const $=s=>document.querySelector(s);
+const dialog=$('dialog'),detail=$('#detail'),gate=$('#gate'),dashboard=$('#dashboard');
+let data,tab='listings',page=1,requestId=0;
+const tabs={listings:'Annonces',accounts:'Utilisateurs',support:'Demandes Qemat',ads:'Publicités',history:'Historique'};
+const labels={REVIEW:'À vérifier',PUBLISHED:'Publié',REJECTED:'Refusé',ACTIVE:'Actif',DISABLED:'Suspendu',DELETED:'Supprimé',NEW:'Nouveau',PROCESSING:'En cours',LIVE:'En diffusion',RESOLVED:'Clôturé'};
+const verbs={approve:'Publier',reject:'Refuser',disable:'Suspendre',enable:'Réactiver',process:'Prendre en charge',resolve:'Clôturer',display:'Diffuser le premier visuel',withdraw:'Retirer la bannière',grant_admin:'Attribution du rôle administrateur'};
+function el(tag,text='',cls=''){
+ const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;
+}
+function btn(label,fn,cls=''){
+ const b=el('button',label,cls);b.onclick=fn;return b;
+}
+function date(value){return new Date(value).toLocaleString('fr-FR',{timeZone:'Africa/Douala',dateStyle:'medium',timeStyle:'short'})}
+function block(message){
+ data=null;dialog.close();dashboard.hidden=true;
+ for(const id of ['#metrics','#rows','#detail'])$(id).replaceChildren();
+ const a=el('a','Retour au marché');a.href='/';
+ gate.replaceChildren(el('small','QEMWORK MARKET'),el('h1','Accès réservé'),el('p',message),a,btn('Vérifier à nouveau',()=>load()));
+}
+async function api(path,body){
+ const res=await fetch('/api/admin'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+ const result=await res.json();
+ if(res.status===401||res.status===403)block(res.status===401?'Connectez-vous depuis le marché avec un compte administrateur.':'Votre compte ne dispose pas du rôle administrateur.');
+ if(!res.ok)throw Error(result.error||'Service indisponible.');
+ return result;
+}
+async function load(message=''){
+ const id=++requestId;
+ try{
+  const result=await api('?page='+page);
+  if(id!==requestId)return;
+  data=result;gate.replaceChildren();dashboard.hidden=false;
+  $('#feedback').textContent=message;
+  render();
+ }catch(e){if(id===requestId&&data)block('Session interrompue. Vérifiez votre connexion.');else if(!gate.querySelector('a'))block('Service indisponible.')}
+}
+function select(name){tab=name;page=1;load()}
+function render(){
+ const metrics=[['active','Comptes actifs','accounts'],['review','Lots à vérifier','listings'],['pending','Demandes à traiter','support'],['live','Visuels en ligne','ads']];
+ $('#metrics').replaceChildren(...metrics.map(([key,label,name])=>{
+  const b=btn(label,()=>select(name));b.append(el('strong',data.counts[key]));return b;
+ }));
+ $('nav').replaceChildren(...Object.entries(tabs).map(([name,label])=>{
+  const b=btn(label,()=>select(name));b.setAttribute('aria-pressed',name===tab);return b;
+ }));
+ const list=data.lists[tab];
+ $('#rows').replaceChildren(...list.slice(0,25).map(record));
+ if(!list.length)$('#rows').append(el('p','Aucun élément dans cette rubrique.'));
+ const prev=btn('Précédent',()=>{page--;load()}),next=btn('Suivant',()=>{page++;load()});
+ prev.disabled=page===1;next.disabled=list.length<=25;
+ $('#pager').replaceChildren(prev,'Page '+page,next);
+}
+function record(r){
+ const row=el('article','','record'),copy=el('div'),actions=el('div','','actions');
+ const name=r.title||(r.action?verbs[r.action]||r.action:tab==='accounts'?r.admin?'Administrateur':'Compte':tab==='ads'?'Campagne':'Dossier');
+ copy.append(el('strong',name),el('p',date(r.created_at||r.occurred_at)+' · '+(r.city?r.city+' · ':'')+(r.id||r.object_id||'')));
+ row.append(copy);
+ const state=r.status||r.state;
+ if(state)row.append(el('span',labels[state]||state,'tag'));
+ if(tab==='accounts'&&!r.admin&&r.status!=='DELETED'){
+  actions.append(actionButton(r,r.status==='ACTIVE'?'disable':'enable'));
+ }else if(tab!=='history'&&tab!=='accounts')actions.append(btn('Examiner →',()=>inspect(r)));
+ if(actions.children.length)row.append(actions);
+ return row;
+}
+function show(title,...nodes){
+ $('#heading').textContent=title;detail.replaceChildren(...nodes);if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
+}
+function actionButton(r,action){
+ const warning={approve:r.mode==='AUCTION'?'Ouverture immédiate pour 7 jours, pas de 5 000 FCFA. Le paiement en ligne est inactif.':'L’annonce deviendra visible dans le catalogue.',disable:'Toutes les sessions de ce compte seront révoquées.',display:'Vérifiez les droits de diffusion et l’absence de données privées. Le premier visuel sera public, sans encaissement automatique.',withdraw:'Le visuel sera retiré et la demande clôturée.'};
+ return btn(verbs[action],()=>{
+  const confirm=btn('Confirmer',async()=>{
+   confirm.disabled=true;
+   try{await api('',{action,id:r.id});dialog.close();await load('Action enregistrée.')}
+   catch(e){if(dialog.open)show('Action non confirmée',el('p',e.message),btn('Actualiser',()=>{dialog.close();load()}))}
+  },'primary');
+  show(verbs[action]+' ?',el('p',r.title||r.id),el('p',warning[action]||'Cette décision sera enregistrée dans l’historique.'),confirm,btn('Annuler',()=>dialog.close()));
+ },['disable','reject','withdraw'].includes(action)?'danger':'primary');
+}
+async function inspect(r){
+ const actions=el('div','','actions');
+ if(tab==='listings'){
+  const img=el('img');img.src='/api/admin/photo?id='+r.id;img.alt='Photo du lot';
+  const review=r.status==='REVIEW';
+  if(review)actions.append(actionButton(r,'approve'),actionButton(r,'reject'));
+  img.onerror=()=>{actions.replaceChildren(el('p','Photo indisponible. Rechargez avant de décider.'))};
+  show(r.title,img,el('strong',Number(r.asking_price).toLocaleString('fr-FR')+' FCFA · '+(r.mode==='DIRECT'?'Vente directe':'Enchère')),
+    el('p',r.city+' · '+r.quantity+' '+r.unit+' · '+(r.condition==='NEW'?'Neuf':'Occasion')),el('p',r.description),actions);
+  return;
+ }
+ show('Chargement…');
+ try{
+  const info=await api('/request?id='+r.id);
+  if(!dialog.open||$('#heading').textContent!=='Chargement…')return;
+  const files=info.files.map(file=>{
+   if(file.format==='txt')return el('p',new TextDecoder().decode(Uint8Array.from(atob(file.data),c=>c.charCodeAt(0))));
+   const img=el('img');img.src='data:image/webp;base64,'+file.data;img.alt='Visuel transmis';return img;
+  });
+  if(r.state==='NEW')actions.append(actionButton(r,'process'));
+  if(['NEW','PROCESSING'].includes(r.state)){
+   if(tab==='ads'&&info.files.some(f=>f.format==='webp'))actions.append(actionButton(r,'display'));
+   actions.append(actionButton(r,'resolve'));
+  }
+  if(r.state==='LIVE')actions.append(actionButton(r,'withdraw'));
+  show(info.reason,el('p',info.message||'Demande de rappel · coordonnées réservées au support.'),el('small',r.mailed_at?'Accusé confié au serveur mail':'Pas d’accusé e-mail confirmé'),...files,actions);
+ }catch(e){if(dialog.open)show('Demande indisponible',el('p',e.message))}
+}
+$('#refresh').onclick=()=>load();
+$('#close').onclick=()=>dialog.close();
+dialog.onclose=()=>detail.replaceChildren();
+window.addEventListener('pageshow',()=>load());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});

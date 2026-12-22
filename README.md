@@ -17,7 +17,7 @@ Ouvrir http://127.0.0.1:3100/ . Si le serveur est arrêté, lancer `start.cmd` d
 
 ## Installation sur un autre poste
 1. Installer Node.js 24 et PostgreSQL 19. Dans backend : `npm ci`.
-2. Créer une base UTF-8 vide et un rôle de connexion non administrateur nommé qem_web_v1. Définir son secret via la commande interactive de psql. Comme propriétaire, appliquer avec `psql -X -v ON_ERROR_STOP=1 -d NOM_BASE -f CHEMIN`, dans cet ordre : backend/db/v1/001_schema.sql, backend/db/v1/002_workflows.sql, backend/db/003_web.sql, backend/db/004_permissions.sql, backend/db/005_messages.sql. Ne pas appliquer le catalogue embarqué à cette base.
+2. Créer une base UTF-8 vide et un rôle de connexion non administrateur nommé qem_web_v1. Définir son secret via la commande interactive de psql. Comme propriétaire, appliquer avec `psql -X -v ON_ERROR_STOP=1 -d NOM_BASE -f CHEMIN`, dans cet ordre : backend/db/v1/001_schema.sql, backend/db/v1/002_workflows.sql, backend/db/003_web.sql, backend/db/004_permissions.sql, backend/db/005_messages.sql, backend/db/006_admin.sql. Ne pas appliquer le catalogue embarqué à cette base.
 3. Copier .env.example vers .env à la racine. Renseigner DATABASE_URL pour qem_web_v1 et DATA_KEY (32 octets aléatoires encodés en 64 caractères hexadécimaux, à sauvegarder séparément). Ne pas régénérer cette clé sur une base existante. Configurer APP_ORIGIN et PORT de façon cohérente.
 4. Dans backend : `npm start`. Vérifier /api/health. En production : proxy HTTPS, origine publique exacte et stratégie de limitation adaptée au proxy.
 5. Pour Google, enregistrer APP_ORIGIN/auth/callback comme URI de redirection et renseigner les deux variables GOOGLE. Pour le remerciement, renseigner SMTP_HOST, SMTP_PORT (465 ou 587), SMTP_USER, SMTP_PASS et MAIL_FROM. Tester avec une boîte autorisée. Sans SMTP, la demande reste enregistrée et l’interface indique que le mail n’est pas parti.
@@ -43,3 +43,9 @@ Qemat répond localement sur les sujets couverts par la V1. Il exploite les anno
 
 ## Assistance et publicité
 Qemat reste dans un panneau non bloquant. Les demandes confirmées sont chiffrées en base. [Contrat et limites](backend/docs/QEMAT.md). Depuis un terminal privé hors dépôt, l’opérateur habilité peut ajouter --export après la référence dans la commande inbox pour extraire les copies converties dans le répertoire courant. Ne jamais les versionner. La bannière montre cinq illustrations et propose une demande de campagne, sans activation payante automatique.
+
+
+## Administration
+[Console locale](http://127.0.0.1:3100/admin) · [Contrat](backend/docs/ADMIN.md). Créer un compte ordinaire, puis relever sa référence dans Mon compte. Après vérification du titulaire, le propriétaire de la base exécute depuis la racine : `psql -X -v ON_ERROR_STOP=1 -d NOM_BASE -v account=UUID -f backend/db/grant-admin.sql`. Cette attribution révoque les sessions existantes. Se reconnecter, puis ouvrir Mon compte → Administration. Aucun rôle attribué par inscription.
+
+La console permet de suspendre et réactiver les comptes ordinaires, examiner et publier ou refuser les lots en attente, traiter les demandes et diffuser ou retirer le premier visuel publicitaire approuvé. Vérifier les droits et l’absence de données privées avant diffusion. Aucun règlement automatique. Les demandes antérieures à la migration restent classées en assistance. La réponse personnelle relève du support habilité.

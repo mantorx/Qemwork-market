@@ -1,3 +1,4 @@
+import {adminRead,decision} from './admin.js';
 import {uploads,sanitize} from './attachments.js';
 import {z} from 'zod';
 import nodemailer from 'nodemailer';
@@ -117,10 +118,13 @@ export function web(pool){
     res.writeHead(200,{'Content-Type':'image/webp'});return res.end(row.photo);
    }
    const digest=hash(cookies.sid||'');
-   const user=cookies.sid&&await one(pool,`SELECT u.id,c.email_ciphertext,c.phone_ciphertext FROM market_private.auth_sessions s
+   const user=cookies.sid&&await one(pool,`SELECT u.id,c.email_ciphertext,c.phone_ciphertext,EXISTS(SELECT FROM market.user_roles WHERE user_id=u.id AND role='ADMIN') AS admin FROM market_private.auth_sessions s
      JOIN market.users u ON s.user_id=u.id JOIN market_private.user_contacts c ON c.user_id=u.id
      WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() AND u.status='ACTIVE'`,[digest]);
-   if(req.method==='GET'&&path==='/api/session')return json(200,{email:user?open(user.email_ciphertext):null,google:!!google});
+   if(req.method==='GET'&&path==='/api/session')return json(200,{email:user?open(user.email_ciphertext):null,google:!!google,admin:!!user?.admin,reference:user?.id});
+   if(path.startsWith('/api/admin')&&!user?.admin)return json(user?403:401,{error:'Accès réservé à l’administration.'});
+   if(req.method==='GET'&&['/api/admin','/api/admin/photo','/api/admin/request','/api/banner','/api/banners'].includes(path))
+    return await adminRead(pool,url,json,res,open);
    if(path==='/api/messages'&&req.method==='GET'){
     if(!user)fail(401,'Connexion requise.');
     const id=url.searchParams.get('id');
@@ -145,6 +149,7 @@ export function web(pool){
    limit(ip+'write',50);
    if(path==='/api/contact')limit(ip+'contact',6);
    const data=await read(req,path==='/api/contact'?8020000:path==='/api/publish'&&user?2800000:10000);
+   if(path==='/api/admin')return json(200,await transaction(pool,db=>decision(db,user,data,open)));
    if(path==='/api/contact'){
     const input=contact.parse(data);
     if(input.channel==='qemat'){
@@ -153,7 +158,7 @@ export function web(pool){
      if(/(?:\d[ -]*){13,19}|(?:mot de passe|code pin|otp)\s*[:=]/i.test(input.message))fail(400,'Retirez les données sensibles.');
      input.files=await sanitize(input.files);
     }
-    const {id}=await one(pool,'INSERT INTO market_private.inquiries(payload) VALUES($1) RETURNING id',[seal(JSON.stringify(input))]);
+    const {id}=await one(pool,'INSERT INTO market_private.inquiries(payload,kind) VALUES($1,$2) RETURNING id',[seal(JSON.stringify(input)),input.reason==='Publicité'?'Publicité':'Assistance']);
     let mailed=false;
     if(input.email&&smtp){
      try{

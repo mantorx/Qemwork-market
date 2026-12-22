@@ -30,3 +30,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 7. Alléger la navigation et le contact, animer cinq photos et remplacer le rappel guidé par Qemat, guide local sans collecte d’identité.
 
 8. Panneau vert non bloquant, contact et publicité via Qemat sans formulaire séparé, trois pièces maximum, bénéfices animés et pied de page avec accès rapides.
+
+9. Synchroniser les commits GitHub, puis développer et tester la console d’administration V1 avec accès réservé.

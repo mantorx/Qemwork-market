@@ -4,3 +4,5 @@ PostgreSQL 19.0 : modèle de référence validé séparément, extensions web ap
 Migration 005 appliquée. Neuf tests automatisés réussis. Échange acheteur-vendeur et refus des tiers contrôlés sur PostgreSQL isolé. Pas de test Gmail ou OAuth externe.
 
 Qemat : confirmation et pièce JPEG vérifiées sur PostgreSQL isolé, quatrième pièce refusée. Conversion de documents synthétiques DOCX et PDF en texte vérifiée, PDF déclaré JPEG rejeté. Pas de garantie antivirus ni de test d’envoi Gmail.
+
+Migration 006 appliquée. Recette isolée : refus 401/403, approbation unique, révocation des sessions, traitement Qemat, audit et affichage/retrait de publicité vérifiés. Aucun compte réel promu.
