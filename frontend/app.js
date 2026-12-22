@@ -30,16 +30,16 @@ function button(text,click,cls=''){
 const money=n=>Number(n).toLocaleString('fr-FR')+' FCFA';
 const normalize=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const dialog=$('dialog'), body=$('#body'), query=$('#query'), city=$('#city'), mode=$('#mode'), order=$('#order');
-let lots=[], categories=[], category='', page=1, demo=false, ready=false;
-const keys=['favorites','seen','following','events','drafts','offers','access','alias'];
+let lots=[], categories=[], category='', page=1,  ready=false;
+const keys=['favorites','seen','following'];
 let local;
 function restore(){
-  try {local=JSON.parse(localStorage.getItem('market-v1-'+demo))} catch {}
+  try {local=JSON.parse(localStorage.getItem('qem-preferences-v1'))} catch {}
   local ||= {};
-  for(const key of keys) local[key] ??= key==='alias'?'Visiteur':[];
+  for(const key of keys) local[key] ??= [];
 }
 function save(){
-  try {localStorage.setItem('market-v1-'+demo,JSON.stringify(local))}
+  try {localStorage.setItem('qem-preferences-v1',JSON.stringify(local))}
   catch {$('#status').textContent='Stockage local indisponible : modifications temporaires.'}
 }
 function toggle(list,key){
@@ -58,15 +58,14 @@ dialog.onclick=e=>{if(e.target===dialog){
   const r=dialog.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) dialog.close();
 }};
-const samples=['Lot de parpaings creux','Perforateur professionnel','Bétonnière de chantier','Tuiles en terre cuite'];
-const keyOf=l=>demo&&samples.includes(l.title)?samples.indexOf(l.title).toString():l.id;
+const keyOf=l=>l.id;
 const auction=l=>l.mode==='AUCTION';
-const price=l=>local.offers.find(o=>o.id===keyOf(l))?.amount ?? l.price_xaf;
+const price=l=>l.current_price??l.price_xaf;
 const amount=l=>price(l)==null?'Prix non communiqué':money(price(l));
 const condition=l=>l.condition==='NEW'?'Neuf':'Occasion';
 function photo(l){
-  const i=demo?samples.indexOf(l.title):-1;
-  const n=el('div',i<0?'Photo indisponible':'','photo'+(i<0?'':' pic'+i));
+  const n=el('div',l.photo?'':'Photo indisponible','photo');
+  if(l.photo){const img=el('img');img.src='/api/photo/'+l.id;img.alt=l.title;img.loading='lazy';n.append(img)}
   n.append(el('span',auction(l)?'Enchère':'Direct','badge'+(auction(l)?' auction':'')));
   return n;
 }
@@ -87,9 +86,12 @@ function render(){
   const items=lots.filter(l=>(!category||l.category===category)&&(!city.value||city.value===l.city)&&(!mode.value||mode.value===l.mode)&&normalize([l.title,l.description,l.city,l.category_label].join(' ')).includes(normalize(query.value.trim())));
   if(order.value==='oldest') items.reverse();
   if(['high','low'].includes(order.value)) items.sort((a,b)=>(price(a)-price(b))*(order.value==='low'?1:-1));
+  markers(items);
+  page=Math.min(page,Math.ceil(items.length/12)||1);
   $('#cards').replaceChildren(...items.slice((page-1)*12,page*12).map(card));
   $('#status').replaceChildren();
-  if(!items.length) $('#status').append('Aucune annonce ne correspond à ces filtres.',button('Réinitialiser',actions.home,'primary'));
+  if(!lots.length&&!category&&!mode.value&&!query.value&&!city.value) $('#status').append('Aucun lot publié pour le moment.',button('Proposer un lot',actions.publish,'primary'));
+  else if(!items.length) $('#status').append('Aucune annonce ne correspond à ces filtres.',button('Réinitialiser',actions.home,'primary'));
   $('#pages').replaceChildren();
   if(items.length>12){
     const step=d=>{page+=d;render();$('#categories').scrollIntoView()};
@@ -105,42 +107,9 @@ async function get(path){
   const r=await fetch('/api/'+path,{signal:AbortSignal.timeout(15000)});
   if(!r.ok) throw Error(); return r.json();
 }
-async function load(){
-  ready=false; $('#status').textContent='Chargement des annonces…';
-  try{
-    const [cats,first]=await Promise.all([get('categories'),get('listings?page=1')]);
-    categories=cats.items; demo=first.demo===true; lots=first.items;
-    let result=first;
-    while(result.has_more){
-      result=await get('listings?page='+(result.page+1));
-      lots.push(...result.items);
-    }
-    restore();
-    if(demo) lots.push({title:samples[3],city:'Douala',category:'materiaux',category_label:'Matériaux',mode:'AUCTION',condition:'NEW',quantity:250,unit:'pièces',price_xaf:95000,description:'Lot de tuiles en terre cuite. Retrait sur place. Enchère fictive pour tester le parcours.'});
-    $('#demo').hidden=!demo;
-    $('#categories').replaceChildren(...[{slug:'',label:'Tout'},...categories].map(c=>{
-      const b=button(c.label,()=>{category=c.slug; filter()}); b.value=c.slug; b.prepend(icon(c.slug)); return b;
-    }));
-    city.replaceChildren(new Option('Toutes les villes',''),...[...new Set(lots.map(l=>l.city))].sort().map(v=>new Option(v,v)));
-    ready=true;filter();
-  } catch {$('#status').replaceChildren('Catalogue indisponible.',button('Réessayer',load,'primary'))}
-}
-function log(message){
-  local.events.unshift(new Date().toLocaleString('fr-FR')+' · '+message);save();
-}
 function collection(title,items){
   const grid=el('div','','mini'); grid.append(...items.map(card));
   modal(title,items.length?grid:'Aucune annonce pour le moment.',button('Découvrir les lots',()=>dialog.close(),'primary'));
-}
-function details(l){
-  const id=keyOf(l);
-  local.seen=[id,...local.seen.filter(x=>x!==id)].slice(0,30);save();
-  const follow=button(local.following.includes(l.category)?'Ne plus suivre cette catégorie':'Suivre : '+l.category_label,()=>{toggle(local.following,l.category);details(l)});
-  modal(l.title,photo(l),el('strong',amount(l)),l.city+' · '+condition(l)+' · '+l.quantity+' '+l.unit,l.description,
-    ...(l.published_at?['Publié le '+new Date(l.published_at).toLocaleDateString('fr-CM',{timeZone:'Africa/Douala'})]:[]),
-    ...(demo?[el('small','Démo · Illustration fictive. Aucun paiement ni engagement réel.','muted'),
-      local.access.includes(id)?button('Reçu et retrait',()=>receipt(l),'primary'):auction(l)?button('Faire une offre',()=>bid(l),'primary'):button('Débloquer le contact',()=>checkout(l),'primary')]:['Catalogue en lecture seule.']),
-    follow,button('Signaler cette annonce',()=>support(l.title)));
 }
 function field(label,type='text',value=''){
   const box=el('label',label), input=el('input'); input.type=type; input.required=true;
@@ -153,112 +122,189 @@ function choice(label,values){
   for(const v of values) select.add(new Option(v,v));
   box.append(select);return box;
 }
-function form(fields,submit,handle){
-  const f=el('form'), b=el('button',submit,'primary');
-  f.append(...fields,b);f.onsubmit=e=>{e.preventDefault();handle(...fields.map(n=>n.lastChild.value))};return f;
+
+const cities={'Douala':[4.05,9.7],'Yaoundé':[3.87,11.52],'Bafoussam':[5.48,10.42],'Garoua':[9.3,13.4],'Kribi':[2.94,9.91]};
+const reasons=['Vente directe','Enchère','Publication','Paiement','Partenariat','Autre'];
+let account={},map,layer,loading=false;
+function cityMap(node,name){
+ const m=L.map(node,{scrollWheelZoom:false}).setView(cities[name],12);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(m);
+ return m;
 }
-const fee=n=>money(Math.round(Number(n)/20));
-function online(){
-  if(navigator.onLine) return true;
-  modal('Hors connexion','Offres et paiements indisponibles. Reconnectez-vous puis réessayez.');return false;
+function markers(items){
+ if(!map)return;
+ layer.clearLayers();
+ for(const l of items){
+  if(l.lat==null||l.lng==null)continue;
+  const pos=[Number(l.lat),Number(l.lng)], color=auction(l)?'#ef8015':'#10263f';
+  const point=auction(l)?L.polygon([[pos[0]+.003,pos[1]],[pos[0],pos[1]+.003],[pos[0]-.003,pos[1]],[pos[0],pos[1]-.003]],{color,fillOpacity:1}):L.circleMarker(pos,{color,radius:8,fillOpacity:1});
+  point.addTo(layer).bindTooltip(el('span',l.title+' · '+amount(l))).on('click',()=>details(l));
+ }
+ $('#updated').textContent=items.length+' lot(s) · Actualisé à '+new Date().toLocaleTimeString('fr-FR');
+}
+function center(){
+ const name=$('#mapCity').value;
+ if(map)map.setView(cities[name],12);
+}
+async function load(){
+ if(loading)return;
+ loading=true;
+ if(!ready)$('#status').textContent='Chargement des annonces…';
+ try{
+  const [cats,session,locations,first]=await Promise.all(['categories','session','locations','listings?page=1'].map(get));
+  let result=first;const all=[...first.items];
+  while(result.has_more){result=await get('listings?page='+(result.page+1));all.push(...result.items)}
+  const byId=new Map(locations.map(v=>[v.id,v]));
+  const next=all.filter(l=>l.mode==='DIRECT'||byId.has(l.id)).map(l=>({...l,...byId.get(l.id)}));
+  const changed=JSON.stringify(lots)!==JSON.stringify(next);
+  account=session;lots=next;
+  $('#account').textContent=account.email?'Mon compte':'Connexion';
+  if(!ready){
+   categories=cats.items;restore();
+   $('#categories').replaceChildren(...[{slug:'',label:'Tout'},...categories].map(c=>{
+    const b=button(c.label,()=>{category=c.slug; filter()});b.value=c.slug;b.prepend(icon(c.slug));return b;
+   }));
+   for(const name of Object.keys(cities)){city.add(new Option(name,name));$('#mapCity').add(new Option(name,name))}
+   city.onchange=()=>{if(city.value){$('#mapCity').value=city.value;center()}filter()};
+   $('#mapCity').onchange=()=>{city.value=$('#mapCity').value;center();filter()};
+   if(window.L){map=cityMap('map','Douala');layer=L.layerGroup().addTo(map)}
+   else $('#map').textContent='Carte indisponible.';
+  }
+  if(!ready||changed){ready=true;render()}
+  else $('#updated').textContent='Synchronisé à '+new Date().toLocaleTimeString('fr-FR');
+ }catch{
+  if(!ready)$('#status').replaceChildren('Catalogue indisponible.',button('Réessayer',load,'primary'));
+  else $('#updated').textContent='Connexion interrompue · données non actualisées';
+ }finally{loading=false}
+}
+async function post(path,data){
+ const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(25000)});
+ const result=await r.json();
+ if(!r.ok)throw Error(result.error||'Demande refusée.');
+ return result;
+}
+function bind(f,fn){
+ const status=f.querySelector('[role=status]')||el('p');status.setAttribute('role','status');f.append(status);
+ const b=f.querySelector('button');
+ f.onsubmit=async e=>{
+  e.preventDefault();if(b.disabled)return;
+  b.disabled=true;status.textContent='Envoi en cours…';
+  try{status.textContent=await fn()||''}
+  catch(err){status.textContent=err.name==='Error'?err.message:'Connexion interrompue. Vérifiez votre activité avant de réessayer.'}
+  finally{b.disabled=false}
+ };
+ return f;
+}
+function form(fields,label,handler){
+ const f=el('form');f.append(...fields,el('button',label,'primary'));
+ return bind(f,()=>handler(...fields.map(n=>n.lastChild?.value)));
+}
+function auth(register=false,after=actions.profile){
+ const pw=field('Mot de passe · 12 à 128 caractères','password');
+ pw.lastChild.minLength=12;pw.lastChild.maxLength=128;pw.lastChild.autocomplete=register?'new-password':'current-password';
+ const fields=[field('Adresse e-mail','email'),pw];
+ if(register)fields.push(field('Téléphone','tel'));
+ const google=el('a','Continuer avec Google');google.href='/auth/google';
+ modal(register?'Créer mon compte':'Se connecter',form(fields,register?'Créer mon compte':'Connexion',async(email,password,phone)=>{
+  await post(register?'register':'login',{email,password,phone});
+  account=await get('session');$('#account').textContent='Mon compte';after();
+ }),button(register?'J’ai déjà un compte':'Créer mon compte',()=>auth(!register,after)),...(account.google?[google]:[]));
+}
+function details(l){
+ local.seen=[l.id,...local.seen.filter(id=>id!==l.id)].slice(0,30);save();
+ const follow=button(local.following.includes(l.category)?'Ne plus suivre cette catégorie':'Suivre : '+l.category_label,()=>{toggle(local.following,l.category);details(l)});
+ modal(l.title,photo(l),el('strong',amount(l)),l.city+' · '+condition(l)+' · '+l.quantity+' '+l.unit,l.description,
+  'Frais de mise en relation : '+money(Math.round(price(l)/20))+' (5 %). Le bien se règle directement au vendeur.',
+  ...(auction(l)?['Clôture : '+new Date(l.ends_at).toLocaleString('fr-FR'),button('Faire une offre',()=>bid(l),'primary')]:
+  ['Paiement en ligne indisponible. Aucun montant ne sera prélevé.',button('Me renseigner sur ce lot',()=>contactLot(l),'primary')]),follow);
+}
+function contactLot(l){
+ dialog.close();$('#request [name=message]').value='Concernant '+l.title+' ('+l.id+') : ';
+ $('#request [name=reason]').value='Vente directe';location.hash='contact';$('#request input').focus();
 }
 function bid(l){
-  const min=Number(price(l))+5000, entry=field('Mon offre (FCFA)','number',min), cost=el('p');
-  entry.lastChild.min=min;
-  entry.lastChild.oninput=()=>cost.textContent='Frais potentiels (5 %) : '+fee(entry.lastChild.value);
-  entry.lastChild.oninput();
-  modal('Faire une offre',l.title,'Démo · Offre actuelle : '+amount(l)+' · Pas : 5 000 FCFA. Minimum : '+money(min),cost,
-    form([entry,field('Si je gagne, je dispose de 48 h pour régler les frais, sinon je perds la priorité et les enchères sont suspendues 3 jours, sous réserve de recours.','checkbox')],'Simuler mon offre',value=>{
-      if(!online()) return;
-      local.offers.unshift({id:keyOf(l),amount:Number(value)});log('Offre simulée : '+l.title+' · '+money(value));render();
-      modal('Offre enregistrée en démo',money(value),button('Simuler une clôture gagnante',()=>checkout(l),'primary'),button('Retour aux lots',()=>dialog.close()));
-    }));
+ if(!account.email)return auth(false,()=>bid(l));
+ const value=field('Offre en FCFA','number',l.minimum),key=crypto.randomUUID();
+ value.lastChild.min=l.minimum;value.lastChild.max=1e12;
+ const fees=el('p');value.lastChild.oninput=()=>fees.textContent='Frais potentiels : '+money(Math.round(value.lastChild.value/20));value.lastChild.oninput();
+ modal('Votre offre',l.title,'Minimum : '+money(l.minimum)+' · Pas : '+money(l.increment_xaf),fees,
+ form([value,field('J’accepte les frais de 5 % et le délai de 48 h. En cas de non-paiement, priorité perdue et suspension de 3 jours sous réserve de recours.','checkbox')],'Confirmer mon offre',async amount=>{
+  await post('bid',{auction:l.auction,key,amount:Number(amount),accepted:true});modal('Offre enregistrée',l.title+' · '+money(amount));load();
+ }));
 }
-function checkout(l){
-  modal(auction(l)?'Offre gagnante · Simulation':'Accès au vendeur',l.title,'Prix du bien : '+amount(l)+' à payer séparément au vendeur.',el('strong','Frais QemWork (5 %) : '+fee(price(l))),
-    'Seul l’accès aux coordonnées est facturé. QemWork ne vend, ne livre et ne garantit pas le bien.',
-    ...(auction(l)?['Délai de règlement : 48 h après clôture.']:[]),
-    form([choice('Moyen de paiement fictif',['MTN Mobile Money','Orange Money']),field('Je comprends que ces frais ne paient pas le bien.','checkbox')],'Simuler le paiement',method=>{
-      if(!online()) return;
-      modal('En attente de confirmation',method+' · Démonstration sans débit.',button('Simuler la confirmation',()=>{
-        if(!online()||local.access.includes(keyOf(l))) return;
-        local.access.push(keyOf(l));log('Accès simulé · '+l.title+' · '+fee(price(l)));receipt(l);
-      },'primary'),button('Annuler',()=>details(l)));
-    }));
+function publish(){
+ if(!account.email)return auth(false,actions.publish);
+ const town=choice('Ville',Object.keys(cities)),picker=el('div','','picker'),media=field('Photo JPG, PNG ou WebP · 2 Mo maximum','file');
+ media.lastChild.accept='image/jpeg,image/png,image/webp';
+ let position,point;
+ const fields=[field('Titre'),choice('Catégorie',categories.map(c=>c.label)),town,choice('État',['Neuf','Occasion']),field('Quantité','number',1),field('Unité','text','pièce'),choice('Vente',['Direct','Enchère']),field('Prix ou mise à prix (FCFA)','number'),field('Description et défauts'),media,el('p','Cliquez sur une zone de retrait approximative. Ne publiez pas votre adresse ni vos coordonnées.'),picker];
+ fields[4].lastChild.min='0.001';fields[4].lastChild.step='0.001';fields[7].lastChild.min=20;
+ modal('Proposer un lot',form(fields,'Envoyer pour vérification',async(title,category,city,state,quantity,unit,type,price,description)=>{
+  if(!position)throw Error('Choisissez une zone sur la carte.');
+  const file=media.lastChild.files[0];if(file.size>2000000)throw Error('Photo trop volumineuse.');
+  const photo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)});
+  await post('publish',{title,category:categories.find(c=>c.label===category).slug,city,condition:state==='Neuf'?'NEW':'USED',quantity:Number(quantity),unit,mode:type==='Direct'?'DIRECT':'AUCTION',price:Number(price),description,photo,lat:position.lat,lng:position.lng});
+  modal('Annonce reçue','Votre lot est en attente de vérification. Retrouvez son statut dans Activité.');
+ }));
+ const m=cityMap(picker,town.lastChild.value);
+ town.lastChild.onchange=()=>{m.setView(cities[town.lastChild.value],12);point?.remove();position=null};
+ m.on('click',e=>{position=e.latlng;point?.remove();point=L.circleMarker(position,{color:'#f28c28',fillOpacity:1}).addTo(m)});
+ dialog.addEventListener('close',()=>m.remove(),{once:true});
 }
-function receipt(l){
-  const id=keyOf(l);
-  local.collected ??=[];
-  modal('Reçu de démonstration',l.title,el('strong','Accès · '+fee(price(l))),'Aucun débit réel.',
-    button('Voir le contact fictif',()=>modal('Vendeur de démonstration','+237 ••• ••• •••','Vérifiez le bien avant de convenir du prix et de la remise.',button('Retour au reçu',()=>receipt(l)))),
-    local.collected.includes(id)?'Récupération déclarée en démo. Le scan ne prouve ni le prix payé ni la conformité du bien.':
-    button('Simuler le scan QR du vendeur',()=>modal('Confirmer la remise','Confirmez uniquement en présence du vendeur après récupération.',button('Je confirme la récupération',()=>{
-      local.collected.push(id);log('Retrait simulé · '+l.title);receipt(l);
-    },'primary'))),button('Contacter le support',()=>support(l.title)));
-}
-function support(subject){
-  if(!ready) return modal('Assistance','Attendez le chargement du catalogue.');
-  modal('Assistance','Brouillon privé sur cet appareil. Aucun envoi au support.',
-    form([choice('Motif',['Annonce suspecte','Réclamation sur les frais','Problème de remise','Autre']),field('Description sans données personnelles')],'Enregistrer le brouillon',(reason,text)=>{
-      log(subject+' · Brouillon : '+reason+' — '+text);actions.activity();
-    }));
-}
-
-function publish(draft={}){
-  const media=field('Vidéo ou photo locale (facultatif)','file');
-  media.lastChild.required=false;media.lastChild.accept='video/*,image/*';
-  const fields=[field('Titre'),choice('Catégorie',categories.map(c=>c.label)),field('Ville'),choice('État',['Neuf','Occasion']),field('Quantité','number',1),field('Unité','text','pièce'),choice('Vente',['Direct','Enchère']),field('Prix direct ou mise à prix (FCFA)','number'),field('Description et défauts'),media];
-  fields[4].lastChild.step='0.001';fields[4].lastChild.min='0.001';
-  draft.values?.forEach((value,i)=>fields[i].lastChild.value=value);
-  modal('Publier une annonce','Démo locale · Aucune annonce ne sera diffusée.',
-    form(fields,'Prévisualiser',(...values)=>{
-      values.pop();
-      const item={id:draft.id||crypto.randomUUID(),values};
-      const file=media.lastChild.files[0], preview=[];
-      if(file){
-        const video=file.type.startsWith('video/');
-        const node=el(video?'video':'img');node.controls=true;node.alt='Aperçu du lot';
-        const url=URL.createObjectURL(file);node.src=url;
-        dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});
-        preview.push(node,el('small','Aperçu temporaire : le média ne sera pas conservé.'));
-      }
-      function storeDraft(status){
-        local.drafts=[{...item,status},...local.drafts.filter(d=>d.id!==item.id)];
-        log(status+' · '+values[0]);actions.activity();
-      }
-      modal(values[0],...preview,values.slice(1,4).join(' · '),values[4]+' '+values[5]+' · '+values[6],el('strong',money(values[7])),values[8],
-        button('Modifier',()=>publish(item)),button('Sauver le brouillon',()=>storeDraft('Brouillon')),
-        button('Simuler la publication',()=>storeDraft('Publication simulée'),'primary'));
-    }));
+function chat(){
+ const values={channel:'callback'};
+ const steps=[['first','Quel est votre prénom ?'],['last','Votre nom ?'],['reason','Quel est le motif de votre demande ?'],['phone','À quel numéro vous rappeler ?'],['area','Ville et quartier (facultatif)']];
+ function step(i){
+  if(i===steps.length)return modal('Demande de rappel',Object.values(values).slice(1).join(' · '),form([],'Confirmer le rappel',async()=>{
+   const r=await post('contact',values);modal('Demande enregistrée','Merci, notre équipe vous rappellera. Référence : '+r.id);
+  }),button('Corriger',()=>step(0)));
+  const [key,label]=steps[i],box=key==='reason'?choice(label,reasons):field(label,key==='phone'?'tel':'text');
+  if(values[key])box.lastChild.value=values[key];
+  if(key==='area')box.lastChild.required=false;
+  box.lastChild.maxLength=key==='phone'?21:60;
+  modal('Assistant QemWork · '+(i+1)+'/5','Demande de rappel sur ce site. Aucun message WhatsApp ne sera envoyé.',form([box],'Continuer',value=>{
+   if(key==='phone'&&!/^\+?[0-9 ()-]{8,21}$/.test(value))throw Error('Numéro invalide.');
+   values[key]=value.trim()||undefined;step(i+1);
+  }),...(i?[button('Retour',()=>step(i-1))]:[]));
+  box.lastChild.focus();
+ }
+ step(0);
 }
 const actions={
-  home(){query.value=city.value=mode.value=category='';order.value='recent'; filter();window.scrollTo(0,0)},
-  search(){query.focus();query.scrollIntoView({block:'center'})},
-  favorites(){collection('Favoris',lots.filter(l=>local.favorites.includes(keyOf(l))))},
-  subscriptions(){collection('Abonnements',lots.filter(l=>local.following.includes(l.category)))},
-  publish(){if(demo) publish();else modal('Publication','Le catalogue est en lecture seule.')},
-  activity(){
-    modal('Activité',button('Mes favoris',actions.favorites),button('Historique de consultation',()=>collection('Historique',local.seen.map(id=>lots.find(l=>keyOf(l)===id)).filter(Boolean))),
-      ...lots.filter(l=>local.access.includes(keyOf(l))).map(l=>button('Reçu · '+l.title,()=>receipt(l))),
-      ...local.drafts.map(d=>button(d.status+' · '+d.values[0],()=>publish(d))),
-      el('h3','Journal local'),...(local.events.length?local.events:['Aucune activité enregistrée.']));
-  },
-  profile(){
-    modal('Profil local','Vos préférences restent dans ce navigateur. Ce profil ne crée pas de compte.',
-      form([field('Pseudo','text',local.alias)],'Enregistrer',alias=>{local.alias=alias;save();dialog.close()}),
-      button('Favoris',actions.favorites),button('Abonnements',actions.subscriptions),button('Mon activité',actions.activity),button('Aide et sécurité',actions.help),
-      button('Effacer les données locales',()=>modal('Effacer ce profil ?','Favoris, brouillons et historique seront supprimés de cet appareil.',button('Confirmer',()=>{
-        localStorage.removeItem('market-v1-'+demo);local=null;restore();render();dialog.close();
-      }))));
-  },
-  help(){modal('Comment ça marche ?',el('h3','1. Choisissez un lot'),'Filtrez par ville, catégorie ou mode de vente. Ajoutez les annonces à vos favoris.',
-    el('h3','2. Obtenez le contact'),'En direct ou après une enchère gagnée, les frais de mise en relation sont de 5 % du prix. Le bien se paie séparément au vendeur.',
-    el('h3','3. Vérifiez le bien'),'Convenez du retrait avec le vendeur. Ne partagez jamais vos codes de paiement. Confirmez la remise par QR uniquement sur place.',
-    button('Préparer une demande d’aide',()=>support('Aide')))}
+ home(){query.value=city.value=mode.value=category='';order.value='recent';filter();window.scrollTo(0,0)},
+ search(){query.focus();query.scrollIntoView({block:'center'})},
+ direct(){actions.home();mode.value='DIRECT';filter();$('#categories').scrollIntoView()},
+ auction(){actions.home();mode.value='AUCTION';filter();$('#categories').scrollIntoView()},
+ favorites(){collection('Favoris',lots.filter(l=>local.favorites.includes(l.id)))},
+ subscriptions(){collection('Abonnements',lots.filter(l=>local.following.includes(l.category)))},
+ publish,chat,
+ async activity(){
+  if(!account.email)return auth(false,actions.activity);
+  try{
+   const rows=await get('activity');
+   modal('Activité',...(rows.length?rows.map(r=>r.title+' · '+({REVIEW:'En vérification',PUBLISHED:'Publié',REJECTED:'Refusé'}[r.state]||r.state)):['Aucune annonce ou offre pour le moment.']),button('Historique sur cet appareil',()=>collection('Historique',lots.filter(l=>local.seen.includes(l.id)))));
+  }catch{modal('Activité','Session expirée ou service indisponible.',button('Se connecter',()=>auth()))}
+ },
+ profile(){
+  if(!account.email)return auth();
+  modal('Mon compte',account.email,button('Activité',actions.activity),button('Favoris sur cet appareil',actions.favorites),button('Abonnements',actions.subscriptions),form([],'Se déconnecter',async()=>{
+   await post('logout',{});location.reload();
+  }));
+ },
+ help(){modal('Comment ça marche ?','Comparez les lots près de votre chantier. En direct, le vendeur fixe le prix. Aux enchères, la meilleure offre à la clôture obtient la priorité.',
+ 'Les frais de 5 % couvrent uniquement l’accès au contact. QemWork ne vend, ne livre et ne garantit pas le produit. Vérifiez le bien et ne communiquez jamais vos codes de paiement.',button('Demander un rappel',chat,'primary'))}
 };
-document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{
-  if(ready||['home','search','help'].includes(b.dataset.action)) actions[b.dataset.action]();
-  else modal('Catalogue indisponible','Attendez la fin du chargement ou réessayez.');
+for(const b of document.querySelectorAll('[data-action]'))b.onclick=()=>{
+ const action=b.dataset.action;
+ if(ready||['chat','help','search','home'].includes(action))actions[action]();
+ else modal('Chargement','Le catalogue n’est pas encore disponible.');
+};
+const request=$('#request');
+for(const reason of reasons)request.elements.reason.add(new Option(reason,reason));
+bind(request,async()=>{
+ const result=await post('contact',{channel:'contact',...Object.fromEntries(new FormData(request))});
+ request.reset();return 'Merci ! Votre demande est enregistrée. Référence : '+result.id+(result.mailed?' · Accusé confié au serveur de messagerie.':' · Accusé par e-mail non envoyé.');
 });
+if(location.search==='?auth=failed')modal('Connexion Google impossible','Réessayez ou utilisez votre adresse e-mail et votre mot de passe.');
 load();
-
+setInterval(()=>{if(!document.hidden)load()},15000);

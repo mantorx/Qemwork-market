@@ -1,8 +1,11 @@
 ﻿import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { catalog, parseFilters } from './catalog.js';
+import { web } from './web.js';
 
 const assets = new Map([
+  ['/leaflet.js', ['../backend/node_modules/leaflet/dist/leaflet.js', 'text/javascript']],
+  ['/leaflet.css', ['../backend/node_modules/leaflet/dist/leaflet.css', 'text/css']],
   ['/qemwork.jpeg', ['qemwork.jpeg', 'image/jpeg']],
   ['/lots.png', ['lots.png', 'image/png']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -13,16 +16,23 @@ const assets = new Map([
 
 export function createApp(db, { demo = false, log = console.error } = {}) {
   const data = catalog(db);
+  const service = demo ? null : web(db);
   return createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    const preview = demo ? "img-src 'self' blob:; media-src 'self' blob:;" : '';
-    res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; " + preview);
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'");
+    res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
     const json = (status, body) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(body));
     };
+    let route;
+    try { route = new URL(req.url,'http://localhost'); }
+    catch { return json(400,{error:'URL invalide.'}); }
+    if(service && (route.pathname.startsWith('/auth/') || (route.pathname.startsWith('/api/') &&
+      !['/api/listings','/api/categories','/api/health'].includes(route.pathname)))) return service(req,res,route,json);
+
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
       return json(405, { error: 'Méthode non autorisée.' });
@@ -51,4 +61,7 @@ export function createApp(db, { demo = false, log = console.error } = {}) {
     }
   });
 }
+
+
+
 

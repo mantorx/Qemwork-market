@@ -1,0 +1,2 @@
+# Contrat web V1
+Même origine, JSON strict. GET /api/session, /api/activity et /api/locations ; POST /api/register, /api/login, /api/logout, /api/contact, /api/publish et /api/bid. Google : GET /auth/google et /auth/callback. Les listes publiques existantes restent compatibles. Les coordonnées de carte sont arrondies au centième de degré. Seules les demandes authentifiées peuvent soumettre une annonce ou une offre. Le vendeur ne décide pas du statut publié.

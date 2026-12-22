@@ -1,0 +1,2 @@
+# Intégration V1
+Voir [contrat HTTP](../../backend/docs/WEB.md). Utiliser les cookies HTTP-only de même origine ; ne jamais déduire une autorisation d’un état local. Ne montrer un succès qu’après réponse positive. La carte se synchronise sur les lots publiés, sans données inventées.
