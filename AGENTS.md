@@ -38,3 +38,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 11. Documenter les lignes importantes de la V1 pour la soutenance : HTML, styles, scripts, API, modèle relationnel et dix risques OWASP. Relancer puis vérifier le site.
 
 12. Remplacer le libellé du bouton par « Une question ? », puis poursuivre Google, la confirmation par courriel, la récupération du compte et les alertes d’enchères.
+
+13. Reporter Google et Gmail sans oublier leur reprise ; avancer sur le suivi acheteur et vendeur V1.

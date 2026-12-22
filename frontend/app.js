@@ -602,7 +602,7 @@ function details(l) {
     ...(l.lat != null ? [routeLink(l)] : []),
     button('Écrire au vendeur', () => conversation(l), 'primary'),
     'Frais de mise en relation : ' +
-      money(Math.round(price(l) / 20)) +
+      money(l.estimated_fee ?? Math.round(price(l) / 20)) +
       ' (5 %). Le bien se règle directement au vendeur.',
     ...(auction(l)
       ? [
@@ -610,7 +610,14 @@ function details(l) {
           button('Faire une offre', () => bid(l), 'primary'),
         ]
       : [
-          'Paiement en ligne indisponible. Aucun montant ne sera prélevé.',
+          ...(l.estimated_fee != null
+            ? [
+                'Budget indicatif, frais inclus : ' +
+                  money(Number(l.price_xaf) + Number(l.estimated_fee)) +
+                  '.',
+              ]
+            : []),
+          'Réservation et paiement en ligne indisponibles. Un message ne bloque pas le lot.',
           button('Me renseigner sur ce lot', () => contactLot(l), 'primary'),
         ]),
     follow,
@@ -736,6 +743,102 @@ function publish() {
   dialog.addEventListener('close', () => m.remove(), { once: true });
 }
 // La liste des fils vient de la session active, jamais d’un identifiant de compte fourni par le navigateur.
+// Une fiche par lot : les échanges ne constituent ni une réservation ni un paiement.
+async function portfolio(side) {
+  const buying = side === 'buy';
+  const title = buying ? 'Mes achats' : 'Mes ventes';
+  if (!account.email) return auth(false, () => portfolio(side));
+  const labels = {
+    DRAFT: 'Brouillon',
+    REVIEW: 'En vérification',
+    PUBLISHED: 'Publié',
+    RESERVED: 'Réservé',
+    CONTACT_UNLOCKED: 'Contact accessible',
+    HANDOVER_DECLARED: 'Remise déclarée',
+    RETIRED: 'Retiré',
+    EXPIRED: 'Expiré',
+    REJECTED: 'Refusé',
+    HELD: 'En attente',
+    RECONCILING: 'En vérification',
+    CANCELLED: 'Annulé',
+    EXTERNAL_FAILED: 'Échec externe',
+  };
+  try {
+    const rows = await get('portfolio?side=' + side);
+    const cards = rows.map((r) => {
+      const card = el('article', '', 'portfolio-card');
+      const direct = r.mode === 'DIRECT';
+      card.append(
+        el('small', (direct ? 'Vente directe' : 'Enchère') + ' · ' + labels[r.status]),
+        el('strong', r.title),
+      );
+      if (direct) card.append(el('span', money(r.direct_price_xaf)));
+      if (r.ends_at) {
+        const open = r.auction_state === 'OPEN' && Date.parse(r.ends_at) > Date.now();
+        card.append(
+          el('span', r.best ? 'Meilleure offre : ' + money(r.best) : 'Aucune offre'),
+          el('small', 'Clôture : ' + new Date(r.ends_at).toLocaleString('fr-FR')),
+        );
+        if (r.mine)
+          card.append(
+            el(
+              'span',
+              'Mon offre : ' +
+                money(r.mine) +
+                (open ? (r.mine === r.best ? ' · En tête' : ' · Dépassée') : ''),
+            ),
+          );
+      }
+      if (r.reservation) {
+        card.append(
+          el('span', 'Réservation : ' + labels[r.reservation]),
+          el(
+            'small',
+            'Frais de contact : ' +
+              money(r.fee_xaf) +
+              ' · Échéance : ' +
+              new Date(r.deadline_at).toLocaleString('fr-FR'),
+          ),
+        );
+      }
+      const lot = lots.find((l) => l.id === r.id);
+      if (lot && r.status === 'PUBLISHED' && buying)
+        card.append(button('Voir le lot', () => details(lot)));
+      if (r.discussions === 1)
+        card.append(button('Reprendre la discussion', () => conversation(r, r.thread)));
+      if (r.discussions > 1)
+        card.append(button('Ouvrir la messagerie (' + r.discussions + ')', inbox));
+      return card;
+    });
+    modal(
+      title,
+      'Les 50 derniers lots concernés. Seule une réservation confirmée bloque un lot.',
+      ...(cards.length
+        ? cards
+        : [
+            buying ? 'Aucune discussion, offre ou réservation.' : 'Aucune annonce déposée.',
+            buying
+              ? button(
+                  'Explorer le catalogue',
+                  () => {
+                    dialog.close();
+                    actions.search();
+                  },
+                  'primary',
+                )
+              : button('Publier une annonce', publish, 'primary'),
+          ]),
+      button('Actualiser', () => portfolio(side)),
+      button('Mon compte', actions.profile),
+    );
+  } catch {
+    modal(
+      title,
+      'Impossible de charger votre suivi.',
+      button('Réessayer', () => portfolio(side)),
+    );
+  }
+}
 async function inbox() {
   if (!account.email) return auth(false, inbox);
   try {
@@ -898,6 +1001,8 @@ const actions = {
       ...(account.admin
         ? [button('Administration', () => location.assign('/admin'), 'primary')]
         : []),
+      button('Mes achats', () => portfolio('buy')),
+      button('Mes ventes', () => portfolio('sell')),
       button('Messagerie', inbox),
       button('Activité', actions.activity),
       button('Favoris sur cet appareil', actions.favorites),

@@ -1,2 +1,3 @@
 # Reprise serveur
 Entrée : src/server.js. Routage et en-têtes : src/app.js. Lecture : src/catalog.js. Authentification, demandes et transactions : src/web.js. Le script src/inbox.js est réservé à un opérateur habilité. Voir [exploitation](../../README.md). Ne jamais exécuter les migrations initiales sur une base peuplée. Tester les intégrations externes avec des comptes autorisés avant ouverture publique.
+**À reprendre avant mise en service : Google et Gmail reportés à la demande du porteur.** Configurer en privé, redémarrer puis vérifier la connexion OAuth et la réception réelle des courriels. Voir le README racine.

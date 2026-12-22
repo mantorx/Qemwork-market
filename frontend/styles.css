@@ -1486,6 +1486,23 @@ dialog .google {
     transition: none;
   }
 }
+.portfolio-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid #d6e3ec;
+  border-radius: 16px;
+  background: #f7fafc;
+  overflow-wrap: anywhere;
+}
+.portfolio-card small {
+  color: #35556c;
+}
+.portfolio-card button {
+  justify-self: start;
+  color: #075b53;
+}
+
 /* Qemat ne crée ni fond bloquant ni verrou de défilement. */
 #chat {
   background: #087c50;

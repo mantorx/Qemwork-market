@@ -320,6 +320,7 @@ export function web(pool) {
           200,
           (
             await pool.query(`SELECT l.id,w.lat,w.lng,w.photo IS NOT NULL AS photo,a.id AS auction,a.ends_at,a.increment_xaf,
+     (l.direct_price_xaf*500+5000)/10000 AS estimated_fee,
      COALESCE(b.top,a.starting_price_xaf) AS current_price,COALESCE(b.top+a.increment_xaf,a.starting_price_xaf) AS minimum
      FROM market.public_listings l JOIN market.web_lots w ON w.listing_id=l.id
      LEFT JOIN market.auctions a ON a.listing_id=l.id AND a.status='OPEN' AND now() BETWEEN a.starts_at AND a.ends_at
@@ -405,6 +406,47 @@ export function web(pool) {
           200,
           rows.reverse().map(({ payload, ...rest }) => ({ ...rest, body: open(payload) })),
         );
+      }
+      // OWASP A01 : le rôle filtre les résultats, mais seul le cookie détermine le membre.
+      if (req.method === 'GET' && path === '/api/portfolio') {
+        if (!user) fail(401, 'Connexion requise.');
+        const side = z.enum(['buy', 'sell']).parse(url.searchParams.get('side'));
+        const { rows } = await pool.query(
+          `
+          WITH involved AS (
+            SELECT id FROM market.listings WHERE seller_id=$1 AND $2='sell'
+            UNION SELECT listing FROM market_private.threads WHERE buyer=$1 AND $2='buy'
+            UNION SELECT a.listing_id FROM market.bids b JOIN market.auctions a ON a.id=b.auction_id
+              WHERE b.bidder_id=$1 AND $2='buy'
+            UNION SELECT listing_id FROM market.reservations WHERE buyer_id=$1 AND $2='buy'
+          )
+          SELECT l.id,l.title,l.mode,l.status,l.direct_price_xaf,a.ends_at,a.status AS auction_state,
+            b.best,b.mine,t.thread,t.discussions,r.state AS reservation,r.deadline_at,r.fee_xaf
+          FROM involved i JOIN market.listings l ON l.id=i.id
+          LEFT JOIN LATERAL (
+            SELECT id,ends_at,status FROM market.auctions WHERE listing_id=l.id
+            ORDER BY starts_at DESC,id LIMIT 1
+          ) a ON true
+          LEFT JOIN LATERAL (
+            SELECT max(amount_xaf) AS best,max(amount_xaf) FILTER(WHERE bidder_id=$1) AS mine,
+              max(accepted_at) AS latest FROM market.bids WHERE auction_id=a.id
+          ) b ON true
+          LEFT JOIN LATERAL (
+            SELECT count(DISTINCT h.id)::int AS discussions,max(h.id::text) AS thread,max(m.sent_at) AS latest
+            FROM market_private.threads h JOIN market_private.messages m ON m.thread=h.id
+            WHERE h.listing=l.id AND (h.buyer=$1 OR l.seller_id=$1)
+          ) t ON true
+          LEFT JOIN LATERAL (
+            SELECT x.state,x.deadline_at,x.created_at,q.fee_xaf FROM market.reservations x
+            JOIN market.fee_quotes q ON q.reservation_id=x.id
+            WHERE x.listing_id=l.id AND $1 IN (x.buyer_id,x.seller_id)
+            ORDER BY x.created_at DESC LIMIT 1
+          ) r ON true
+          ORDER BY greatest(l.created_at,b.latest,t.latest,r.created_at) DESC,l.id LIMIT 50
+        `,
+          [user.id, side],
+        );
+        return json(200, rows);
       }
       if (req.method === 'GET' && path === '/api/activity' && user)
         return json(

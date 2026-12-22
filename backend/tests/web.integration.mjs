@@ -94,6 +94,7 @@ try {
   console.log('OK contact, rappel, origine, champs, chiffrement');
   const login = { email: 'qa@example.invalid', password: randomBytes(20).toString('hex') };
   await call('admin', undefined, 401);
+  await call('portfolio?side=buy', undefined, 401);
   assert.equal((await call('register', login)).mailed, true);
   const verification = mailbox.at(-1).text.match(/[0-9]{8}/)[0];
   await call('verify', { code: '00000000' }, 400);
@@ -183,6 +184,19 @@ try {
   await call('messages?id=' + thread, undefined, 404);
   await call('messages', { thread, body: 'Bonjour' }, 404);
   assert.deepEqual(await call('messages'), []);
+  assert.deepEqual(await call('portfolio?side=buy'), []);
+  assert.deepEqual(await call('portfolio?side=sell'), []);
+  await call('portfolio?side=other', undefined, 400);
+  cookie = buyer;
+  const [purchase] = await call('portfolio?side=buy');
+  assert.equal(purchase.thread, thread);
+  assert.equal(Number(purchase.mine), offer.amount);
+  assert.equal(purchase.reservation, null);
+  cookie = seller;
+  const [sale] = await call('portfolio?side=sell');
+  assert.equal(sale.thread, thread);
+  assert.equal(Number(sale.best), offer.amount);
+  assert.equal(sale.mine, null);
   cookie = adminCookie;
   await call('admin', { action: 'disable', id: sellerId });
   cookie = sellerSession;
@@ -203,6 +217,26 @@ try {
   assert.deepEqual(await call('banners'), []);
   assert.equal((await fetch(base + '/api/banner?id=' + ad.id)).status, 404);
   cookie = sellerSession;
+  await call('login', login);
+  const activeSeller = cookie;
+  const direct = await call('publish', { ...lot, mode: 'DIRECT', price: 75000 }, 201);
+  assert.equal(
+    (await call('portfolio?side=sell')).find((r) => r.id === direct.id).status,
+    'REVIEW',
+  );
+  cookie = adminCookie;
+  await call('admin', { action: 'approve', id: direct.id });
+  cookie = buyer;
+  assert.equal(
+    Number((await call('locations')).find((r) => r.id === direct.id).estimated_fee),
+    3750,
+  );
+  await call('messages', { listing: direct.id, body: 'Lot disponible ?' }, 201);
+  const entry = (await call('portfolio?side=buy')).find((r) => r.id === direct.id);
+  assert.equal(entry.mode, 'DIRECT');
+  assert.equal(entry.reservation, null);
+  console.log('OK suivi acheteur et vendeur, tiers exclu, estimation directe sans réservation');
+  cookie = activeSeller;
   await call('forgot', { email: 'unknown@example.invalid' }, 202);
   await call('forgot', { email: login.email }, 202);
   await pool.query('SELECT 1');

@@ -61,3 +61,7 @@ Configuration privée : compléter les variables Google et Gmail indiquées plus
 
 ### Configuration Windows de Google et Gmail
 [Configurer-Google.ps1](Configurer-Google.ps1) ouvre une fenêtre locale avec les quatre champs masqués. Nécessite le Node portable dans .tools/node et les dépendances backend installées. Créer un client OAuth Web avec la redirection exacte http://127.0.0.1:3100/auth/callback. Utiliser uniquement un mot de passe application Gmail. Le formulaire vérifie le transport SMTP sans envoyer de message, puis remplace ces quatre paramètres dans .env. Redémarrer le serveur et tester la connexion Google séparément. Le contrôle de format du client ne valide pas ses identifiants. Aucun changement de contrat HTTP.
+
+### Suivi acheteur et vendeur V1
+GET /api/portfolio?side=buy ou sell : session obligatoire, 50 lots récents par rôle, annonces, offres, fils et éventuelle réservation avec devis. Le compte vient de la session. Une nouvelle enchère sur le même lot affiche la session la plus récente. GET /api/locations ajoute estimated_fee en FCFA pour la vente directe. Aucun blocage de lot par message. Réservation commerciale à raccorder après vérification du téléphone vendeur et intégration du paiement avec gestion des expirations.
+Recette : 9 tests Node réussis, intégration PostgreSQL temporaire (tiers exclu, offres, discussion directe, frais 3 750 sur 75 000). Affichage vide et rempli vérifié à 375 et 1440 px avec réponses interceptées uniquement dans le navigateur de test.
