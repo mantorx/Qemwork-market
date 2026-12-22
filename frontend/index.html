@@ -1,29 +1,18 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/jpeg" href="/qemwork.jpeg"><title>QemWork Market · Matériaux et équipements BTP</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/leaflet.css"><script defer src="/leaflet.js"></script><script defer src="/app.js"></script><script defer src="/journal.js"></script></head>
+<link rel="icon" type="image/jpeg" href="/qemwork.jpeg"><title>QemWork Market · Matériaux et équipements BTP</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/leaflet.css"><script defer src="/leaflet.js"></script><script defer src="/app.js"></script><script defer src="/experience.js"></script><script defer src="/journal.js"></script></head>
 <body>
 <header><div class="wrap bar">
 <a class="brand" href="./"><img src="/qemwork.jpeg" width="76" height="76" alt=""><span>QemWork<small>MARKET</small></span></a>
 <div class="search"><i data-icon="search"></i><input id="query" type="search" aria-label="Rechercher" placeholder="Rechercher un lot, un outil…"><label><i data-icon="pin"></i><select id="city" aria-label="Ville"><option value="">Toutes les villes</option></select></label></div>
 <button class="primary publish" data-action="publish"><i data-icon="plus"></i>Publier une annonce</button>
 <button data-action="favorites" aria-label="Favoris"><i data-icon="heart"></i></button><button data-action="activity" aria-label="Activité"><i data-icon="bell"></i></button><button class="login" data-action="profile" aria-label="Profil"><i data-icon="user"></i><span id="account">Connexion</span></button>
-</div><div class="wrap links"><a href="/">Marché</a><a href="/#exemples">Produits</a><a href="/#carte">Carte</a><a href="/journal">Journal BTP</a><a href="/securite">Sécurité</a><button data-action="messages">Messagerie</button><a href="#contact">Contact</a></div></header>
+</div><div class="wrap links"><a href="/">Marché</a><a href="/#exemples">Produits</a><a href="/journal">Journal BTP</a><a href="/securite">Sécurité</a><button data-action="messages">Messagerie</button></div></header>
 <main class="wrap">
-<div id="market"><section class="hero">
-<svg viewBox="0 0 560 220" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
-<defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#7195ad" opacity=".22"/></pattern><pattern id="windows" width="29" height="23" patternUnits="userSpaceOnUse"><path d="M0 0H29V23H0Z" fill="#163451"/><path d="M3 4H26V20H3Z" fill="#345572"/></pattern><pattern id="truss" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 0L18 18M18 0L0 18" stroke="#f8a24a" fill="none"/></pattern></defs>
-<path fill="url(#grid)" d="M0 0H560V220H0Z"/><circle cx="360" cy="147" r="95" fill="#f59a38"/>
-<path fill="#355672" d="M0 220V202H70V166H104V186H141V124H180V197H260V159H306V183H420V94H478V131H512V115H560V220"/>
-<g stroke="#ffac59" stroke-width="2" fill="url(#truss)"><path d="M216 220V54H234V220ZM54 54H327V72H54Z"/><path fill="none" d="M54 54 224 13 324 54M216 54 224 13 234 54M108 72V126L92 143H124L108 126"/></g>
-<path fill="#f28c28" d="M84 142H132V159H84ZM289 72H327V99H289ZM234 72H254V95H234Z"/>
-<path fill="url(#windows)" d="M290 220V134H402V220ZM443 220V70H560V220ZM150 220V175H205V220Z"/>
-<path stroke="#10263f" stroke-width="4" d="M448 70V45M464 70V42M490 70V44M514 70V40M540 70V48M295 134V114M322 134V117M350 134V110M381 134V116"/>
-<path fill="#10263f" d="M0 220 70 198H168V211H250V186H323V202H371V172H432V190H560V220"/>
-</svg>
-<div><span class="kicker">MARCHÉ BTP &nbsp; / &nbsp; CAMEROUN</span>
+<div id="market"><section class="hero" aria-roledescription="carrousel" aria-label="Découvrir QemWork"><figure id="slides"></figure><div><span class="kicker">MARCHÉ BTP &nbsp; / &nbsp; CAMEROUN</span>
 <h1>Vos chantiers, <em>à meilleur prix.</em></h1>
 <p>Matériaux et équipements neufs ou d’occasion, en direct ou aux enchères.</p>
-<button data-action="help">Comment ça marche ? <i data-icon="arrow"></i></button></div></section>
+<button data-action="help">Comment ça marche ? <i data-icon="arrow"></i></button><aside id="controls" aria-label="Défilement des photos"></aside></div></section>
 <div class="row heading"><h2>Découvrir</h2><button data-action="subscriptions">Abonnements</button><a class="maplink" href="#carte">Voir la carte ↓</a></div>
 <div class="row filters"><div id="categories"></div><div class="sort"><select id="mode" aria-label="Mode de vente"><option value="">Tous les modes</option><option value="DIRECT">Direct</option><option value="AUCTION">Enchère</option></select><select id="order" aria-label="Trier"><option value="recent">Plus récentes</option><option value="oldest">Plus anciennes</option><option value="low">Prix croissant</option><option value="high">Prix décroissant</option></select></div></div>
 <div id="status" role="status"></div><section id="cards" aria-label="Annonces"></section>
@@ -37,12 +26,12 @@
 <p class="muted">Zones approximatives · Les filtres du catalogue s’appliquent à la carte.</p>
 <div class="row maptools"><button id="locate" class="primary">Estimer ma distance</button><button id="allLots">Tous les points</button></div><p id="geo" role="status" class="muted">Position facultative, non enregistrée. Distance à vol d’oiseau vers la zone de retrait.</p><div id="map" aria-label="Carte des lots"></div>
 <div class="legend"><span>● Vente directe</span><span>◆ Enchère en cours</span><small id="updated" role="status"></small></div></section>
-<div id="distances"></div></div><section id="editorial"></section><section class="block contact" id="contact"><div><span class="kicker">CONTACT</span><h2>Parlons de votre projet.</h2><p>Une question sur un lot, une annonce ou les frais ? L’équipe QemWork vous répondra par e-mail.</p><p>Les frais de mise en relation sont de 5 %. Le prix du bien se règle séparément au vendeur. Vérifiez le matériel avant toute remise.</p></div>
-<form id="request"><h3 class="wide">Écrire à QemWork</h3><label>Nom<input name="last" autocomplete="family-name" required maxlength="60"></label><label>Prénom<input name="first" autocomplete="given-name" required maxlength="60"></label><label class="wide">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
-<label class="wide">Motif<select name="reason" required></select></label><label class="wide">Message<textarea name="message" placeholder="Comment pouvons-nous vous aider ?" rows="4" required maxlength="1500"></textarea></label>
-<small class="wide">Ces informations servent uniquement à traiter votre demande. Ne transmettez aucun code de paiement.</small>
-<button class="primary wide">Envoyer ma demande →</button><p class="wide" role="status"></p></form></section>
-<button id="chat" aria-label="Demander un rappel à QemWork" data-action="chat"><svg viewBox="0 0 32 32" width="32" fill="none" stroke="white" stroke-width="2"><path d="M5 23a13 13 0 1 1 5 5l-8 2Z"/><path fill="white" stroke="none" d="M10 8c-5 4 4 16 11 15 3-1 4-4 2-5l-4-2-2 2-4-4 1-2-2-4Z"/></svg></button>
+<div id="distances"></div></div><section id="editorial"></section><section class="block contact" id="contact"><div><span class="kicker">CONTACT</span><h2>Une question ?</h2><p>Écrivez à notre équipe. Nous vous répondrons par e-mail.</p><button data-action="chat">Ou discuter avec Qemat →</button></div>
+<form id="request"><label>Nom<input name="last" autocomplete="family-name" required maxlength="60"></label><label>Prénom<input name="first" autocomplete="given-name" required maxlength="60"></label><label>E-mail<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
+<label>Motif<select name="reason" required></select></label><label class="wide">Message<textarea name="message" placeholder="Comment pouvons-nous vous aider ?" rows="2" required maxlength="1500"></textarea></label>
+<small class="wide">Ne partagez aucun code de paiement.</small>
+<button class="primary wide">Envoyer →</button><p class="wide" role="status"></p></form></section>
+<button id="chat" aria-label="Discuter avec Qemat" data-action="chat"><span>Qemat</span><svg viewBox="0 0 32 32" width="32" fill="none" stroke="white" stroke-width="2"><path d="M5 23a13 13 0 1 1 5 5l-8 2Z"/><path fill="white" stroke="none" d="M10 8c-5 4 4 16 11 15 3-1 4-4 2-5l-4-2-2 2-4-4 1-2-2-4Z"/></svg></button>
 <footer><span>QemWork Market · Cameroun</span><a href="/securite">Transactions sûres</a><a href="/politiques#usage">Conditions d’utilisation</a><a href="/politiques#donnees">Confidentialité</a><a href="/politiques#ia">Usage de l’IA</a></footer>
 </main>
 <nav aria-label="Navigation principale"><button data-action="home"><i data-icon="home"></i>Découvrir</button><button data-action="search"><i data-icon="search"></i>Rechercher</button><button data-action="publish"><i data-icon="plus"></i>Publier</button><button data-action="activity"><i data-icon="bell"></i>Activité</button><button data-action="profile"><i data-icon="user"></i>Profil</button></nav>

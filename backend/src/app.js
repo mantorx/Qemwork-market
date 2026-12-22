@@ -4,7 +4,8 @@ import { catalog, parseFilters } from './catalog.js';
 import { web } from './web.js';
 
 const assets = new Map([
-  ...Array.from({length:31},(_,i)=>['/media/'+i+'.webp',['media/'+i+'.webp','image/webp']]),
+  ['/experience.js',['experience.js','text/javascript; charset=utf-8']],
+  ...Array.from({length:36},(_,i)=>['/media/'+i+'.webp',['media/'+i+'.webp','image/webp']]),
   ['/journal.js',['journal.js','text/javascript; charset=utf-8']],
   ['/securite',['index.html','text/html; charset=utf-8']],
   ['/journal',['index.html','text/html; charset=utf-8']],

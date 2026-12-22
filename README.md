@@ -28,7 +28,7 @@ Depuis backend : `npm test` (9 contrôles). Pour la recette externe, utiliser le
 ## Exploitation et limites
 Les annonces passent en vérification. Un modérateur habilité vérifie photo, description, localisation et absence de coordonnées publiques avant de lancer, depuis backend, `psql -X -v ON_ERROR_STOP=1 -d NOM_BASE -v lot=UUID -f db/approve.sql`. Ce script ouvre les enchères pour sept jours avec un pas de 5 000 FCFA : paramètres techniques à valider avant exploitation. Ne pas ouvrir d’enchère commerciale avant raccordement du paiement et des tâches de clôture.
 
-Les rappels sont conservés chiffrés. Accès opérateur uniquement : fournir SUPPORT_DATABASE_URL séparément avec un rôle limité à la lecture des demandes et la clé autorisée, puis `node --env-file=../.env src/inbox.js` depuis backend, avec un UUID pour lire une demande. Ne jamais exposer cet outil sur le Web.
+Les demandes de contact sont conservées chiffrés. Accès opérateur uniquement : fournir SUPPORT_DATABASE_URL séparément avec un rôle limité à la lecture des demandes et la clé autorisée, puis `node --env-file=../.env src/inbox.js` depuis backend, avec un UUID pour lire une demande. Ne jamais exposer cet outil sur le Web.
 
 Pas de PSP branché, de coordonnées vendeur débloquées, de scan QR réel ni de tâche de clôture planifiée. Les fonctions SQL correspondantes ne constituent pas une intégration de paiement. La carte interroge le serveur toutes les 15 secondes sur un onglet visible. Le bouton vert est un formulaire guidé interne, pas une connexion WhatsApp Business.
 ## Navigation, échanges et Gmail
@@ -37,3 +37,5 @@ Pas de PSP branché, de coordonnées vendeur débloquées, de scan QR réel ni d
 - La carte regroupe les zones publiées et filtrées, pas les exemples. Le GPS facultatif calcule la distance à vol d’oiseau localement. Le lien externe ouvre Google Maps avec la destination arrondie, sans joindre les coordonnées GPS de départ.
 - La documentation SQL initiale est conservée dans [la conception V1](backend/db/v1/CONCEPTION.md). Les règles des deux blocs figurent dans [AGENTS.md](AGENTS.md).
 - Gmail : renseigner GMAIL_USER et GMAIL_APP_PASSWORD dans la configuration privée, puis redémarrer. Utiliser un mot de passe d’application Google et non celui du compte. Cette option prime sur le SMTP générique. La connexion Google est distincte : GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET, redirection locale http://127.0.0.1:3100/auth/callback. Le bouton apparaît uniquement quand ces deux paramètres sont fournis.
+
+Qemat répond localement sur les sujets couverts par la V1. Il exploite les annonces publiques et le contexte de la discussion, sans service génératif ni stockage des questions. Le formulaire de contact reste indépendant.

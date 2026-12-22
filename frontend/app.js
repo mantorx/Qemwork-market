@@ -307,25 +307,7 @@ async function conversation(l,id){
  if(id)await refresh();
  const timer=setInterval(()=>{if(!history.isConnected||!dialog.open)clearInterval(timer);else if(id&&!document.hidden)refresh()},8000);
 }
-function chat(){
- const values={channel:'callback'};
- const steps=[['first','Quel est votre prénom ?'],['last','Votre nom ?'],['reason','Quel est le motif de votre demande ?'],['phone','À quel numéro vous rappeler ?'],['area','Ville et quartier (facultatif)']];
- function step(i){
-  if(i===steps.length)return modal('Demande de rappel',Object.values(values).slice(1).join(' · '),form([],'Confirmer le rappel',async()=>{
-   const r=await post('contact',values);modal('Demande enregistrée','Merci, notre équipe vous rappellera. Référence : '+r.id);
-  }),button('Corriger',()=>step(0)));
-  const [key,label]=steps[i],box=key==='reason'?choice(label,reasons):field(label,key==='phone'?'tel':'text');
-  if(values[key])box.lastChild.value=values[key];
-  if(key==='area')box.lastChild.required=false;
-  box.lastChild.maxLength=key==='phone'?21:60;
-  modal('Assistant QemWork · '+(i+1)+'/5','Demande de rappel sur ce site. Aucun message WhatsApp ne sera envoyé.',form([box],'Continuer',value=>{
-   if(key==='phone'&&!/^\+?[0-9 ()-]{8,21}$/.test(value))throw Error('Numéro invalide.');
-   values[key]=value.trim()||undefined;step(i+1);
-  }),...(i?[button('Retour',()=>step(i-1))]:[]));
-  box.lastChild.focus();
- }
- step(0);
-}
+function chat(){openQemat()}
 const actions={
  messages:inbox,
  home(){query.value=city.value=mode.value=category='';order.value='recent';filter();window.scrollTo(0,0)},
@@ -349,7 +331,7 @@ const actions={
   }));
  },
  help(){modal('Comment ça marche ?','Comparez les lots près de votre chantier. En direct, le vendeur fixe le prix. Aux enchères, la meilleure offre à la clôture obtient la priorité.',
- 'Les frais de 5 % couvrent uniquement l’accès au contact. QemWork ne vend, ne livre et ne garantit pas le produit. Vérifiez le bien et ne communiquez jamais vos codes de paiement.',button('Demander un rappel',chat,'primary'))}
+ 'Les frais de 5 % couvrent uniquement l’accès au contact. QemWork ne vend, ne livre et ne garantit pas le produit. Vérifiez le bien et ne communiquez jamais vos codes de paiement.',button('Poser une question à Qemat',chat,'primary'))}
 };
 for(const b of document.querySelectorAll('[data-action]'))b.onclick=()=>{
  const action=b.dataset.action;
