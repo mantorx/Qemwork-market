@@ -1,3 +1,4 @@
+// Tester le contrat HTTP du catalogue indépendamment des gestes de navigation.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -19,7 +20,11 @@ after(async () => {
 const get = (path, options) => fetch(base + path, options);
 
 test('la page et ses ressources sont servies par le back-end', async () => {
-  for (const [path, type] of [['/', 'text/html'], ['/app.js', 'text/javascript'], ['/styles.css', 'text/css']]) {
+  for (const [path, type] of [
+    ['/', 'text/html'],
+    ['/app.js', 'text/javascript'],
+    ['/styles.css', 'text/css'],
+  ]) {
     const response = await get(path);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), new RegExp(type));
@@ -51,7 +56,13 @@ test('filtres, tri et page suivante vide', async () => {
   assert.deepEqual(await read('page=2'), []);
 });
 test('filtres hors format et méthode non autorisée', async () => {
-  for (const q of ['page=0', 'mode=autre', 'sort=alternatif', 'category=', 'sort=recent&sort=oldest']) {
+  for (const q of [
+    'page=0',
+    'mode=autre',
+    'sort=alternatif',
+    'category=',
+    'sort=recent&sort=oldest',
+  ]) {
     assert.equal((await get('/api/listings?' + q)).status, 400);
   }
   assert.equal((await get('/api/listings', { method: 'POST' })).status, 405);
@@ -64,6 +75,9 @@ test('la pagination limite et sépare les résultats', async () => {
     FROM market.listings l CROSS JOIN generate_series(1,12) AS n WHERE l.title = 'Lot de parpaings creux'`);
   const first = await (await get('/api/listings?page=1')).json();
   const second = await (await get('/api/listings?page=2')).json();
-  assert.deepEqual([first.items.length, first.has_more, second.items.length, second.has_more], [12, true, 3, false]);
+  assert.deepEqual(
+    [first.items.length, first.has_more, second.items.length, second.has_more],
+    [12, true, 3, false],
+  );
   assert.equal(new Set([...first.items, ...second.items].map(({ id }) => id)).size, 15);
 });

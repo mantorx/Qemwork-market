@@ -1,3 +1,4 @@
+-- Étendre la modération sans modifier les migrations de référence.
 BEGIN;
 ALTER TABLE market_private.inquiries
  ADD COLUMN kind text NOT NULL DEFAULT 'Assistance' CHECK(kind IN ('Assistance','Publicité')),

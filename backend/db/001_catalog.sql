@@ -1,4 +1,5 @@
 -- Migration de départ, à appliquer exclusivement sur une base neuve isolée.
+-- Catalogue réduit : ne pas le confondre avec les 46 tables du socle V1.
 BEGIN;
 CREATE SCHEMA market;
 REVOKE ALL ON SCHEMA market FROM PUBLIC;

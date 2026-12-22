@@ -49,3 +49,7 @@ Qemat reste dans un panneau non bloquant. Les demandes confirmées sont chiffré
 [Console locale](http://127.0.0.1:3100/admin) · [Contrat](backend/docs/ADMIN.md). Créer un compte ordinaire, puis relever sa référence dans Mon compte. Après vérification du titulaire, le propriétaire de la base exécute depuis la racine : `psql -X -v ON_ERROR_STOP=1 -d NOM_BASE -v account=UUID -f backend/db/grant-admin.sql`. Cette attribution révoque les sessions existantes. Se reconnecter, puis ouvrir Mon compte → Administration. Aucun rôle attribué par inscription.
 
 La console permet de suspendre et réactiver les comptes ordinaires, examiner et publier ou refuser les lots en attente, traiter les demandes et diffuser ou retirer le premier visuel publicitaire approuvé. Vérifier les droits et l’absence de données privées avant diffusion. Aucun règlement automatique. Les demandes antérieures à la migration restent classées en assistance. La réponse personnelle relève du support habilité.
+
+## Présenter le code
+
+[Parcours de soutenance : du bouton à PostgreSQL](SOUTENANCE.md) · [Risques OWASP et limites](SECURITY.md)

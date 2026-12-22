@@ -1,3 +1,4 @@
+-- OWASP A01 : limiter les opérations du rôle applicatif au lieu de lui donner les droits du propriétaire.
 BEGIN;
 GRANT USAGE ON SCHEMA market,market_private TO qem_web_v1;
 SET LOCAL search_path=market,pg_catalog;

@@ -1,9 +1,54 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Administration · QemWork Market</title><link rel="icon" href="/qemwork.jpeg"><link rel="stylesheet" href="/admin.css"><script defer src="/admin.js"></script></head>
-<body><header><a href="/"><img src="/qemwork.jpeg" width="64" height="64" alt="QemWork">Market</a><span>Administration</span><a href="/">Retour au marché ↗</a></header>
-<main><div id="gate" role="status">Vérification des droits…</div>
-<section id="dashboard" hidden><div class="heading"><div><small>QEMWORK · PILOTAGE</small><h1>Vue d’ensemble</h1></div><button id="refresh">Actualiser ↻</button></div>
-<div id="metrics"></div><nav aria-label="Gestion"></nav><div id="feedback" role="status"></div>
-<div id="rows"></div><div id="pager"></div></section></main>
-<dialog aria-labelledby="heading"><div class="heading"><h2 id="heading"></h2><button id="close" aria-label="Fermer">×</button></div><section id="detail"></section></dialog></body></html>
+<html lang="fr">
+  <!-- HEAD : ressources réservées à la présentation de la console, sans données confidentielles. -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Administration · QemWork Market</title>
+    <link rel="icon" href="/qemwork.jpeg" />
+    <!-- La console possède sa propre feuille de style. Le script différé attend la construction du DOM. -->
+    <link rel="stylesheet" href="/admin.css" />
+    <script defer src="/admin.js"></script>
+  </head>
+
+  <!-- BODY : le HTML est public ; l’API décide si la session a accès aux données. -->
+  <body>
+    <!-- HEADER : logo officiel et sortie de la console vers le marché. -->
+    <header>
+      <a href="/"><img src="/qemwork.jpeg" width="64" height="64" alt="QemWork" />Market</a
+      ><span>Administration</span><a href="/">Retour au marché ↗</a>
+    </header>
+
+    <!-- MAIN : afficher d’abord la vérification des droits, même si le réseau est lent. -->
+    <main>
+      <div id="gate" role="status">Vérification des droits…</div>
+
+      <!-- OWASP A01 : hidden évite un affichage prématuré, mais seul le contrôle serveur autorise la lecture. -->
+      <section id="dashboard" hidden>
+        <div class="heading">
+          <div>
+            <small>QEMWORK · PILOTAGE</small>
+            <h1>Vue d’ensemble</h1>
+          </div>
+          <button id="refresh">Actualiser ↻</button>
+        </div>
+
+        <!-- Indicateurs, navigation, retours d’action puis résultats paginés sont alimentés par render. -->
+        <div id="metrics"></div>
+        <nav aria-label="Gestion"></nav>
+        <div id="feedback" role="status"></div>
+        <div id="rows"></div>
+        <div id="pager"></div>
+      </section>
+    </main>
+
+    <!-- Le même dialogue sert à examiner un dossier puis à confirmer explicitement une décision. -->
+    <dialog aria-labelledby="heading">
+      <div class="heading">
+        <h2 id="heading"></h2>
+        <button id="close" aria-label="Fermer">×</button>
+      </div>
+      <section id="detail"></section>
+    </dialog>
+  </body>
+</html>

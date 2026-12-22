@@ -1,4 +1,5 @@
 -- Après vérification humaine. psql -v ON_ERROR_STOP=1 -v lot=UUID -f db/approve.sql
+-- Décider de la publication dans une transaction pour éviter une validation partielle.
 BEGIN;
 SET LOCAL search_path=market,pg_catalog;
 WITH approved AS (

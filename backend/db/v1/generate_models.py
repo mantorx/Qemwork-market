@@ -18,6 +18,7 @@ groups={
 'reports':'Signalement','moderation_actions':'Décision de modération','sanctions':'Suspension','appeals':'Recours','refund_cases':'Dossier de remboursement des frais','notifications':'Notification','outbox':'Événement transactionnel','market_private.audit_log':'Journal d’audit'}
 }
 names={k:v for g in groups.values() for k,v in g.items()}
+# Ne couper qu’entre colonnes : une virgule dans un type numérique ne sépare pas deux attributs.
 def split_top(s):
  out=[]; start=0; depth=0; quoted=False
  i=0
@@ -101,6 +102,7 @@ lines+=['## Unicités partielles et règles procédurales','',
 # Diagrammes conceptuels : liens métier dédupliqués et présentés avec les cardinalités.
 # src = parent ; dst = enfant ; les arguments sont les multiplicités SQL.
 # Rendu : cardinalités Merise près de chaque entité (participations de cette entité).
+# Construire les relations du diagramme à partir des définitions SQL.
 def diagram(filename,title,nodes,edges):
  palette=['#163653','#227b78','#ae581f','#6c5287','#526779']
  lines=['digraph MCD {','graph [rankdir='+('TB' if filename.startswith(('MCD_01','MCD_03')) else 'LR')+', bgcolor="#ffffff", pad="0.35", nodesep="0.45", ranksep="0.8", fontsize=24, fontname="DejaVu Sans", labelloc=t, label='+repr(title).replace("'",'"')+'];',

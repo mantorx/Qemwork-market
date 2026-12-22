@@ -1,3 +1,4 @@
+-- Compléter le socle sans le remplacer : identité web, demandes et informations des lots.
 BEGIN;
 CREATE TABLE market_private.credentials(
  user_id uuid PRIMARY KEY REFERENCES market.users, password_hash text, google_sub text UNIQUE,

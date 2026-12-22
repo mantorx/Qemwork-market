@@ -1,4 +1,5 @@
 -- Recette complémentaire V1 : transactions fictives, aucune donnée persistante.
+-- Vérifier les refus attendus : une opération interdite acceptée constitue une régression.
 BEGIN;
 SET LOCAL search_path=market,pg_catalog;
 DO $$

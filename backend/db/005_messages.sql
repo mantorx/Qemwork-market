@@ -1,3 +1,4 @@
+-- Séparer les participants du fil et les messages successifs évite de répéter le contexte de vente.
 BEGIN;
 CREATE TABLE market_private.threads (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

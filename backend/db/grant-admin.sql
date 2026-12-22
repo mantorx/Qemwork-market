@@ -1,4 +1,5 @@
 -- Utiliser avec psql -v ON_ERROR_STOP=1 -v account=UUID. Réservé au propriétaire de la base.
+-- Opération privilégiée : le navigateur ne peut pas attribuer lui-même ce rôle.
 BEGIN;
 WITH granted AS (
  INSERT INTO market.user_roles(user_id,role)

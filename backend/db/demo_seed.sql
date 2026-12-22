@@ -1,4 +1,5 @@
 -- Chargé uniquement dans la base de démo en mémoire.
+-- Jeu illustratif réservé à un environnement distinct des ventes réelles.
 BEGIN;
 INSERT INTO market.users (id) VALUES ('10000000-0000-4000-8000-000000000001');
 INSERT INTO market.categories (slug, label_fr, label_en) VALUES

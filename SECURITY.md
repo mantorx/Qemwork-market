@@ -19,3 +19,20 @@ Le dialogue reste local sauf demande confirmée. Limites : trois pièces de 2 Mo
 
 ## Console
 Rôle ADMIN contrôlé côté serveur à chaque requête. Pas de promotion par API. Les comptes administrateurs ne peuvent pas être suspendus depuis la console. Les décisions et leur journalisation sont transactionnelles. Le premier accès exige une attribution explicite par le propriétaire de la base. Vérifier le titulaire hors application car les adresses locales ne sont pas certifiées.
+
+## Lire les annotations OWASP dans le code
+
+Les contrôles internes ne sont pas la numérotation du [Top 10 OWASP 2025](https://owasp.org/Top10/2025/). Rechercher « OWASP A01 » à « OWASP A10 » dans VS Code. Ce sont des catégories de risques, pas une certification.
+
+| Risque | Exemple à montrer | Limite à expliquer |
+|---|---|---|
+| A01 Accès non autorisé | [Rôle et participants du fil](backend/src/web.js) | Refaire le contrôle pour chaque nouvelle route. |
+| A02 Mauvaise configuration | [Liste des fichiers publics et politique de contenu](backend/src/app.js) | Vérifier aussi le proxy et HTTPS en production. |
+| A03 Chaîne d’approvisionnement | [Dépendances de conversion](backend/src/convert.js) et [versions résolues](backend/package-lock.json) | Une version verrouillée peut rester vulnérable. |
+| A04 Cryptographie | [scrypt et chiffrement des coordonnées](backend/src/web.js) | Protéger les clés et prévoir leur rotation. |
+| A05 Injection | [Valeurs liées et tri autorisé](backend/src/catalog.js) | Les noms et directions SQL ne se traitent pas comme des valeurs. |
+| A06 Conception non sûre | [Transitions de modération](backend/src/admin.js) et [verrous](backend/db/v1/002_workflows.sql) | Les quotas locaux ne sont pas partagés entre instances. |
+| A07 Authentification | [Session, cookie et identité Google](backend/src/web.js) | Tester le fournisseur réel séparément. |
+| A08 Intégrité logicielle et des données | [Contrôle et conversion des fichiers](backend/src/attachments.js) | Convertir ne garantit pas l’absence de contenu malveillant. |
+| A09 Journalisation et alertes | [Audit de modération](backend/src/admin.js) | Une trace ne remplace pas une alerte surveillée. |
+| A10 Conditions exceptionnelles | [Annulation transactionnelle et erreurs HTTP](backend/src/web.js) | Tester aussi les indisponibilités externes. |

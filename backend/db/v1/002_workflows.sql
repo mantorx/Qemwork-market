@@ -2,6 +2,7 @@
 BEGIN;
 SET LOCAL search_path = market, pg_catalog;
 
+-- Préparer une notification dans la transaction.
 CREATE FUNCTION enqueue_notice(p_user uuid,p_res uuid,p_grant uuid,p_type text,p_at timestamptz,p_key text)
 RETURNS void LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 BEGIN
@@ -14,6 +15,7 @@ BEGIN
  ON CONFLICT(dedupe_key) DO NOTHING;
 END; $$;
 
+-- Verrouiller avant de réserver pour départager les acheteurs.
 CREATE FUNCTION reserve_direct(p_listing uuid,p_buyer uuid,p_version int,p_key uuid)
 RETURNS uuid LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE l listings%ROWTYPE; r reservations%ROWTYPE; t timestamptz; rid uuid;
@@ -36,6 +38,7 @@ BEGIN
  RETURN rid;
 END; $$;
 
+-- Comparer au seuil après acquisition du verrou.
 CREATE FUNCTION place_bid(p_auction uuid,p_bidder uuid,p_amount xaf,p_key uuid)
 RETURNS uuid LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE a auctions%ROWTYPE; l listings%ROWTYPE; b bids%ROWTYPE; t timestamptz; min_amount bigint; bidid uuid;
@@ -61,6 +64,7 @@ BEGIN
  RETURN bidid;
 END; $$;
 
+-- Clôturer à partir des offres enregistrées.
 CREATE FUNCTION close_auction(p_auction uuid)
 RETURNS uuid LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE a auctions%ROWTYPE; l listings%ROWTYPE; b bids%ROWTYPE; rid uuid; h int; u uuid;
@@ -98,6 +102,7 @@ BEGIN
 END; $$;
 
 -- Cohérence du payeur avec le droit ou la campagne ; le montant attendu est garanti par FK.
+-- Vérifier le payeur.
 CREATE FUNCTION check_payment_payer() RETURNS trigger LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE owner_id uuid;
 BEGIN
@@ -112,6 +117,7 @@ CREATE TRIGGER payment_payer BEFORE INSERT OR UPDATE OF payer_id,quote_id,sponso
  FOR EACH ROW EXECUTE FUNCTION check_payment_payer();
 
 -- Le backend appelle cette fonction avant d'ouvrir un paiement PSP.
+-- Une tentative ne prouve pas le règlement.
 CREATE FUNCTION create_fee_attempt(p_quote uuid,p_payer uuid,p_provider text,p_key uuid)
 RETURNS uuid LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE q fee_quotes%ROWTYPE; r reservations%ROWTYPE; l listings%ROWTYPE; pid uuid;
@@ -130,6 +136,7 @@ END; $$;
 
 -- Seulement après authentification du callback, contrôle de sa référence et interrogation serveur PSP si doute.
 -- L'événement enregistré, dédupliqué et vérifié par l'adaptateur est verrouillé.
+-- Éviter de traiter deux fois le même événement de paiement.
 CREATE FUNCTION confirm_fee_payment(p_event uuid,p_actual xaf,p_currency char(3),p_paid_at timestamptz)
 RETURNS text LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE e market_private.webhook_events%ROWTYPE; p fee_payments%ROWTYPE; q fee_quotes%ROWTYPE;
@@ -198,6 +205,7 @@ END; $$;
 
 -- Worker : vérifier TOUS les paiements auprès du PSP, puis enregistrer le résultat horodaté.
 -- Ne jamais conclure à l'impayé si un paiement est incertain ou si l'intégration est indisponible.
+-- Vérifier le délai avant de libérer le lot.
 CREATE FUNCTION expire_reservation(p_res uuid,p_psp_available boolean)
 RETURNS text LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE r reservations%ROWTYPE; l listings%ROWTYPE; a auctions%ROWTYPE; t timestamptz;
@@ -232,6 +240,7 @@ END; $$;
 
 -- QR : le backend génère un secret cryptographiquement aléatoire et fournit uniquement SHA-256.
 -- L'expiration choisie est configurable ; limite technique proposée de 24 h par jeton.
+-- Émettre le justificatif de remise.
 CREATE FUNCTION issue_qr(p_handover uuid,p_seller uuid,p_hash bytea,p_ttl interval)
 RETURNS uuid LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE h handovers%ROWTYPE; g contact_grants%ROWTYPE; tid uuid; t timestamptz;
@@ -244,6 +253,7 @@ BEGIN
  INSERT INTO market_private.handover_tokens(handover_id,token_hash,issued_at,expires_at) VALUES(h.id,p_hash,t,t+p_ttl) RETURNING id INTO tid;
  RETURN tid;
 END; $$;
+-- Valider le justificatif avant de confirmer la remise.
 CREATE FUNCTION confirm_qr(p_handover uuid,p_buyer uuid,p_hash bytea)
 RETURNS uuid LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE h handovers%ROWTYPE; g contact_grants%ROWTYPE; l listings%ROWTYPE; t timestamptz;
@@ -266,6 +276,7 @@ BEGIN
 END; $$;
 
 -- Empêcher la modification des conditions après la première offre (même via une autre voie API).
+-- Figer les conditions de mise en concurrence.
 CREATE FUNCTION protect_auction_terms() RETURNS trigger LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 BEGIN
  IF (NEW.listing_id,NEW.seller_id,NEW.starting_price_xaf,NEW.increment_xaf,NEW.starts_at,NEW.ends_at,NEW.policy_id)
@@ -275,6 +286,7 @@ BEGIN
 END; $$;
 CREATE TRIGGER auction_terms_frozen BEFORE UPDATE ON auctions FOR EACH ROW EXECUTE FUNCTION protect_auction_terms();
 
+-- Préserver les termes de la vente engagée.
 CREATE FUNCTION protect_listing_terms() RETURNS trigger LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 BEGIN
  IF (NEW.seller_id,NEW.category_id,NEW.city_id,NEW.title,NEW.description,NEW.condition,NEW.defects,NEW.brand,NEW.product_reference,NEW.attributes,NEW.quantity,NEW.unit,NEW.mode,NEW.direct_price_xaf)
@@ -288,6 +300,7 @@ BEGIN
 END; $$;
 CREATE TRIGGER listing_terms_frozen BEFORE UPDATE ON listings FOR EACH ROW EXECUTE FUNCTION protect_listing_terms();
 
+-- Refuser les modifications des traces protégées.
 CREATE FUNCTION protect_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 BEGIN RAISE EXCEPTION 'IMMUTABLE_HISTORY'; END; $$;
 CREATE TRIGGER bid_immutable BEFORE UPDATE OR DELETE ON bids FOR EACH ROW EXECUTE FUNCTION protect_immutable();
@@ -295,6 +308,7 @@ CREATE TRIGGER quote_immutable BEFORE UPDATE OR DELETE ON fee_quotes FOR EACH RO
 CREATE TRIGGER observation_snapshot_immutable BEFORE UPDATE OR DELETE ON price_estimates FOR EACH ROW EXECUTE FUNCTION protect_immutable();
 CREATE TRIGGER audit_immutable BEFORE UPDATE OR DELETE ON market_private.audit_log FOR EACH ROW EXECUTE FUNCTION protect_immutable();
 
+-- Distinguer frais publicitaires et frais de réservation.
 CREATE FUNCTION create_ad_attempt(p_campaign uuid,p_payer uuid,p_provider text,p_key uuid)
 RETURNS uuid LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE c sponsorships%ROWTYPE; pid uuid;
@@ -311,6 +325,7 @@ END; $$;
 
 -- Réouverture après échec externe, seulement après décision support tracée.
 -- Cette opération n'est ni un remboursement automatique ni un jugement sur la vente.
+-- Encadrer la réouverture après un échec externe.
 CREATE FUNCTION reopen_after_external_failure(p_res uuid,p_support uuid)
 RETURNS void LANGUAGE plpgsql SET search_path=market,pg_catalog AS $$
 DECLARE r reservations%ROWTYPE; l listings%ROWTYPE; g contact_grants%ROWTYPE; t timestamptz;

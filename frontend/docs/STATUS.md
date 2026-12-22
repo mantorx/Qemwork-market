@@ -10,3 +10,6 @@ Qemat non modal : réduction, effacement et demande explicite. À 390 et 1366 px
 Console /admin : cinq rubriques testées sur base isolée à 390 et 1366 px, contrôle du visuel et du refus hors session. Accès depuis le profil administrateur.
 
 Accueil administrateur : quatre sections, consultation Qemat et reconnexion contrôlées sur le serveur HTTP ; affichage à 390 et 1366 px sans débordement.
+
+### 23 décembre 2026 — lecture du code
+Commentaires et mise en forme, sans changement de contrat. Accueil HTTP rechargé à 390 et 1440 px : pied de page présent, cinq scripts déclarés, pas de débordement horizontal du corps. Contrôle de structure, pas de recette visuelle exhaustive.

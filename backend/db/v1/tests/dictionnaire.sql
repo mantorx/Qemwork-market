@@ -1,4 +1,5 @@
 -- Lancer avec psql depuis db/v1. Les objets de test sont temporaires.
+-- Comparer les attributs documentés aux colonnes réelles plutôt que seulement compter les lignes.
 BEGIN;
 SET LOCAL search_path = market, pg_catalog;
 CREATE TEMP TABLE attendu (

@@ -1,5 +1,6 @@
 -- Exécuter sur une base de test après 001 et 002. Aucun effet persistant : ROLLBACK.
 -- psql -v ON_ERROR_STOP=1 -f tests/recette.sql
+-- Suivre les transitions métier dans une transaction isolée du trafic web.
 BEGIN;
 SET LOCAL search_path=market,pg_catalog;
 DO $$
