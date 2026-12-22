@@ -1,9 +1,14 @@
-﻿import { createServer } from 'node:http';
+import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { catalog, parseFilters } from './catalog.js';
 import { web } from './web.js';
 
 const assets = new Map([
+  ...Array.from({length:31},(_,i)=>['/media/'+i+'.webp',['media/'+i+'.webp','image/webp']]),
+  ['/journal.js',['journal.js','text/javascript; charset=utf-8']],
+  ['/securite',['index.html','text/html; charset=utf-8']],
+  ['/journal',['index.html','text/html; charset=utf-8']],
+  ['/politiques',['index.html','text/html; charset=utf-8']],
   ['/leaflet.js', ['../backend/node_modules/leaflet/dist/leaflet.js', 'text/javascript']],
   ['/leaflet.css', ['../backend/node_modules/leaflet/dist/leaflet.css', 'text/css']],
   ['/qemwork.jpeg', ['qemwork.jpeg', 'image/jpeg']],
@@ -22,7 +27,7 @@ export function createApp(db, { demo = false, log = console.error } = {}) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'");
     res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(self)');
     const json = (status, body) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(body));
@@ -61,7 +66,3 @@ export function createApp(db, { demo = false, log = console.error } = {}) {
     }
   });
 }
-
-
-
-

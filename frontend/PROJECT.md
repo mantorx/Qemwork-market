@@ -1,2 +1,0 @@
-# Interface QemWork Market V1
-[Vision et présentation](../PROJECT.md). Rendre compréhensible le parcours BTP : comparer, localiser, proposer un lot, déposer une offre et demander de l’aide. L’interface ne collecte aucun paiement tant que le prestataire n’est pas raccordé. Logo officiel obligatoire.

@@ -15,3 +15,8 @@ test('Confidentialité et intégrité des demandes',()=>{
  assert.notDeepEqual(v.seal('contact'),encrypted);
  encrypted[14]^=1;assert.throws(()=>v.open(encrypted));
 });
+test('Le contact par e-mail ne demande pas le téléphone, contrairement au rappel',()=>{
+ const form={first:'Jeanne',last:'Ngono',reason:'Autre'};
+ assert.ok(contact.safeParse({...form,channel:'contact',email:'qa@example.invalid',message:'Question sur les lots'}).success);
+ assert.equal(contact.safeParse({...form,channel:'callback'}).success,false);
+});

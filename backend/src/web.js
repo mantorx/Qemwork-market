@@ -12,11 +12,11 @@ const text=max=>z.string().trim().min(1).max(max).regex(/^[^<>\x00-\x08\x0b-\x1f
 const email=z.email().max(254).toLowerCase();
 const name=text(60).regex(/^[\p{L}\p{M} .’'-]+$/u);
 const phone=z.string().regex(/^\+?[0-9][0-9 ()-]{6,20}$/).refine(v=>/^\d{8,15}$/.test(v.replace(/\D/g,'')));
-export const reasons=['Vente directe','Enchère','Publication','Paiement','Partenariat','Autre'];
-const personal={first:name,last:name,phone,reason:z.enum(reasons)};
+export const reasons=['Vente directe','Enchère','Publication','Paiement','Partenariat','Confidentialité','Signaler une fraude','Autre'];
+const personal={first:name,last:name,phone:phone.optional(),reason:z.enum(reasons)};
 export const contact=z.discriminatedUnion('channel',[
  z.strictObject({...personal,channel:z.literal('contact'),email,message:text(1500)}),
- z.strictObject({...personal,channel:z.literal('callback'),area:text(100).optional()})
+ z.strictObject({...personal,phone,channel:z.literal('callback'),area:text(100).optional()})
 ]);
 const credentials=z.strictObject({email,password:z.string().min(12).max(128)});
 const listing=z.strictObject({title:text(100),description:text(1200),category:text(50),city:text(60),
@@ -60,7 +60,8 @@ export function web(pool){
  const origin=new URL(env.APP_ORIGIN).origin;
  const google=env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET;
  const oauth=()=>new OAuth2Client(env.GOOGLE_CLIENT_ID,env.GOOGLE_CLIENT_SECRET,origin+'/auth/callback');
- const smtp=env.SMTP_HOST&&env.SMTP_USER&&env.SMTP_PASS&&env.MAIL_FROM&&nodemailer.createTransport({
+ const gmail=env.GMAIL_USER&&env.GMAIL_APP_PASSWORD;
+ const smtp=gmail?nodemailer.createTransport({service:'gmail',auth:{user:env.GMAIL_USER,pass:env.GMAIL_APP_PASSWORD},connectionTimeout:5000,socketTimeout:8000}):env.SMTP_HOST&&env.SMTP_USER&&env.SMTP_PASS&&env.MAIL_FROM&&nodemailer.createTransport({
   host:env.SMTP_HOST,port:Number(env.SMTP_PORT||465),secure:Number(env.SMTP_PORT||465)===465,requireTLS:true,
   connectionTimeout:5000,greetingTimeout:5000,socketTimeout:8000,auth:{user:env.SMTP_USER,pass:env.SMTP_PASS}});
  async function create(db,address,passwordHash,sub,number){
@@ -118,6 +119,21 @@ export function web(pool){
      JOIN market.users u ON s.user_id=u.id JOIN market_private.user_contacts c ON c.user_id=u.id
      WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() AND u.status='ACTIVE'`,[digest]);
    if(req.method==='GET'&&path==='/api/session')return json(200,{email:user?open(user.email_ciphertext):null,google:!!google});
+   if(path==='/api/messages'&&req.method==='GET'){
+    if(!user)fail(401,'Connexion requise.');
+    const id=url.searchParams.get('id');
+    if(id===null)return json(200,(await pool.query(`
+     SELECT t.id,l.title,(t.buyer=$1) AS buying,max(m.sent_at) AS latest
+     FROM market_private.threads t JOIN market.listings l ON l.id=t.listing
+     JOIN market_private.messages m ON m.thread=t.id
+     WHERE $1 IN(t.buyer,l.seller_id) GROUP BY t.id,l.title ORDER BY latest DESC`,[user.id])).rows);
+    const rows=(await pool.query(`SELECT m.payload,m.sent_at,m.sender=$1 AS mine
+     FROM market_private.messages m JOIN market_private.threads t ON t.id=m.thread
+     JOIN market.listings l ON l.id=t.listing
+     WHERE t.id=$2 AND $1 IN(t.buyer,l.seller_id) ORDER BY m.id DESC LIMIT 100`,[user.id,z.uuid().parse(id)])).rows;
+    if(!rows.length)fail(404,'Conversation indisponible.');
+    return json(200,rows.reverse().map(({payload,...rest})=>({...rest,body:open(payload)})));
+   }
    if(req.method==='GET'&&path==='/api/activity'&&user)return json(200,(await pool.query(`
     SELECT title,status::text AS state,created_at FROM market.listings WHERE seller_id=$1
     UNION ALL SELECT l.title,'Offre : '||b.amount_xaf||' FCFA',b.accepted_at FROM market.bids b JOIN market.auctions a ON b.auction_id=a.id JOIN market.listings l ON a.listing_id=l.id WHERE b.bidder_id=$1
@@ -133,7 +149,7 @@ export function web(pool){
     let mailed=false;
     if(input.email&&smtp){
      try{
-      const info=await smtp.sendMail({from:env.MAIL_FROM,to:input.email,subject:'QemWork Market — Demande reçue',
+      const info=await smtp.sendMail({from:gmail?env.GMAIL_USER:env.MAIL_FROM,to:input.email,subject:'QemWork Market — Demande reçue',
        text:'Merci de votre message. Notre équipe vous recontactera. Référence : '+id});
       mailed=info.accepted.length>0;
       if(mailed)await pool.query('UPDATE market_private.inquiries SET mailed_at=now() WHERE id=$1',[id]);
@@ -144,13 +160,13 @@ export function web(pool){
    if(path==='/api/register'||path==='/api/login'){
     limit(ip+'auth',12);
     const register=path.endsWith('register');
-    const input=(register?credentials.extend({phone}):credentials).parse(data);
+    const input=(register?credentials.extend({phone:phone.optional()}):credentials).parse(data);
     const address=input.email;
     limit(lookup(address).toString('hex'),8);
     let id;
     if(register){
      const salt=random(),encoded=salt+':'+(await derive(input.password,salt)).toString('hex');
-     id=await transaction(pool,db=>create(db,address,encoded,null,input.phone.replace(/[^+0-9]/g,'')));
+     id=await transaction(pool,db=>create(db,address,encoded,null,input.phone?.replace(/[^+0-9]/g,'')));
     }else{
      const row=await one(pool,`SELECT c.user_id,password_hash FROM market_private.credentials c JOIN market_private.user_contacts USING(user_id)
        JOIN market.users u ON c.user_id=u.id WHERE email_lookup_hmac=$1 AND u.status='ACTIVE'`,[lookup(address)]);
@@ -161,6 +177,26 @@ export function web(pool){
     await session(id);return json(200,{ok:true});
    }
    if(!user)fail(401,'Connectez-vous pour continuer.');
+   if(path==='/api/messages'){
+    const message=z.union([z.strictObject({listing:z.uuid(),body:text(1200)}),z.strictObject({thread:z.uuid(),body:text(1200)})]).parse(data);
+    if(/@|(?:\d[ .()+-]*){8}|https?:|www\./i.test(message.body))fail(400,'Ne partagez pas de coordonnées, de lien ni de code de paiement.');
+    const thread=await transaction(pool,async db=>{
+     let id=message.thread;
+     if(message.listing){
+      const params=[message.listing,user.id];
+      const lot=await one(db,'SELECT id FROM market.public_listings WHERE id=$1 AND seller_id<>$2',params);
+      if(!lot)fail(409,'Ce lot est indisponible ou vous appartient.');
+      await db.query('INSERT INTO market_private.threads(listing,buyer) VALUES($1,$2) ON CONFLICT DO NOTHING',params);
+      id=(await one(db,'SELECT id FROM market_private.threads WHERE listing=$1 AND buyer=$2',params)).id;
+     }
+     const saved=await one(db,`INSERT INTO market_private.messages(thread,sender,payload)
+      SELECT t.id,$1,$3 FROM market_private.threads t JOIN market.listings l ON l.id=t.listing
+      WHERE t.id=$2 AND $1 IN(t.buyer,l.seller_id) AND l.status NOT IN ('RETIRED','REJECTED') RETURNING id`,[user.id,id,seal(message.body)]);
+     if(!saved)fail(404,'Conversation indisponible.');
+     return id;
+    });
+    return json(201,{thread});
+   }
    if(path==='/api/logout'){
     await pool.query('UPDATE market_private.auth_sessions SET revoked_at=now() WHERE token_hash=$1',[digest]);
     res.setHeader('Set-Cookie',cookie('sid','',0));return json(200,{ok:true});

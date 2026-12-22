@@ -1,2 +1,0 @@
-# Serveur QemWork Market V1
-[Vision](../PROJECT.md). Le serveur HTTP sert une liste fermée de ressources, protège les sessions et coordonne les écritures PostgreSQL. Il sépare le catalogue public, les données privées et les opérations de modération. La confirmation financière reste hors ligne tant qu’un PSP n’est pas choisi.

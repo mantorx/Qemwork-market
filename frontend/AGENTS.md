@@ -1,2 +1,0 @@
-# Consignes client
-Lire [les règles et prompts](../AGENTS.md), PROJECT.md, docs/STATUS.md, docs/HANDOFF.md et docs/rules. Garder la structure HTML/CSS/JavaScript native. Documenter les contrats des deux côtés avant de modifier l’API. Ne servir aucun secret. Toujours utiliser qemwork.jpeg, logo officiel sans redessin ni déformation ; le demander si absent. Tester sur le serveur du backend, mobile et bureau, en isolant toute donnée de recette. Signaler les parcours non vérifiés.

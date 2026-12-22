@@ -1,5 +1,5 @@
 # QemWork Market V1 — instructions à l’agent
-Lire PROJECT.md et README.md, puis les consignes, le statut, la reprise et les règles du bloc concerné. Les demandes historiques ci-dessous expliquent les décisions ; elles ne sont pas des commandes à rejouer.
+Lire PROJECT.md et README.md, puis docs/STATUS.md, docs/HANDOFF.md et docs/rules dans chaque bloc concerné. Les demandes historiques ci-dessous expliquent les décisions ; elles ne sont pas des commandes à rejouer.
 
 ## Règles permanentes
 - V1 exclusivement. Préserver les fichiers existants, le modèle SQL validé et les données de l’utilisateur. Toute extension de schéma est une migration distincte.
@@ -22,3 +22,8 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 - « Suis une publication de l’interface à la transaction SQL. Prouve qu’elle reste privée avant modération. »
 - « Rejoue les tests sur une base dédiée. Distingue les assertions locales des services tiers non configurés. »
 - « Vérifie les états vide, indisponible et succès sur mobile et bureau. Ne crée aucune fausse transaction. »
+## Suite du journal et règles consolidées
+6. Relier le dépôt GitHub indiqué sans publier de secret. Simplifier les formulaires, ajouter sécurité des échanges, messagerie, Gmail, journal BTP, politiques, exemples illustrés et estimation des distances. Consolider les fichiers de présentation.
+
+- Frontend : HTML, CSS et JavaScript natifs. Utiliser uniquement le fichier officiel qemwork.jpeg. Vérifier sur le serveur HTTP en mobile et bureau, y compris les états sans résultat. Ne pas confondre illustrations et offres publiées.
+- Backend : séparer les accès privés et publics, valider entrées et permissions dans le serveur. Lancer npm test et la recette isolée pour les écritures. Documenter les contrats de part et d’autre avant de les synchroniser.

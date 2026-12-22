@@ -1,0 +1,2 @@
+# Contrat de messagerie
+GET /api/messages : fils de la session ; GET /api/messages?id=UUID : messages du fil, après contrôle de participation. POST /api/messages : {listing,body} pour initier, {thread,body} pour répondre. Le propriétaire est déduit du lot publié. Aucun identifiant de personne ni contact dans les réponses. Les messages sont chiffrés au repos. Téléphone facultatif à l’inscription et dans le contact, obligatoire pour le rappel.

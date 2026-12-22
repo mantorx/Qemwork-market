@@ -1,0 +1,2 @@
+# Échanges
+[Contrat serveur](../../backend/docs/MESSAGES.md). Utiliser la session, jamais un identifiant de personne fourni côté client. Les exemples n’ont pas de vendeur. La position GPS reste en mémoire locale ; distance géodésique approximative, pas un itinéraire.

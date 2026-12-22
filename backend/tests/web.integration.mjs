@@ -13,13 +13,13 @@ await admin.query('CREATE DATABASE '+name+' TEMPLATE template0');
 let server,db,pool;
 try{
  db=new pg.Client({database:name});await db.connect();
- for(const path of ['v1/001_schema','v1/002_workflows','003_web','004_permissions'])
+ for(const path of ['v1/001_schema','v1/002_workflows','003_web','004_permissions','005_messages'])
   await db.query(await readFile(new URL('../db/'+path+'.sql',import.meta.url),'utf8'));
  pool=new pg.Pool({database:name,max:1});
  await pool.query('SET ROLE qem_web_v1');
  process.env.APP_ORIGIN='http://127.0.0.1:3100';
  process.env.DATA_KEY=randomBytes(32).toString('hex');
- delete process.env.SMTP_HOST;delete process.env.GOOGLE_CLIENT_ID;
+ delete process.env.GMAIL_USER;delete process.env.SMTP_HOST;delete process.env.GOOGLE_CLIENT_ID;
  server=createApp(pool);server.listen(0,'127.0.0.1');await once(server,'listening');
  const base='http://127.0.0.1:'+server.address().port;
  let cookie='';
@@ -40,7 +40,7 @@ try{
  assert.deepEqual(JSON.parse(vault(process.env.DATA_KEY).open(row.payload)),inquiry);
  console.log('OK contact, rappel, origine, champs, chiffrement');
  const login={email:'qa@example.invalid',password:randomBytes(20).toString('hex')};
- await call('register',{...login,phone:person.phone});
+ await call('register',login);
  assert.equal((await call('session')).email,login.email);
  const previous=cookie;
  await call('logout',{});cookie=previous;assert.equal((await call('session')).email,null);
@@ -54,11 +54,24 @@ try{
  await db.query(await readFile(new URL('../db/approve.sql',import.meta.url),'utf8').then(s=>s.replaceAll(":'lot'","'"+id+"'")));
  const [item]=await call('locations');assert.equal(item.id,id);assert.equal(Number(item.lat),4.05);
  assert.equal((await fetch(base+'/api/photo/'+id)).status,200);
+ const seller=cookie;
  const offer={auction:item.auction,amount:50000,key:randomUUID(),accepted:true};
  await call('bid',offer,409);
  await call('register',{email:'buyer@example.invalid',password:login.password,phone:'+237600000002'});
  await call('bid',offer,201);await call('bid',offer,201);
  assert.equal((await call('activity')).length,1);
+ const buyer=cookie;
+ const {thread}=await call('messages',{listing:id,body:'Lot divisible ?'},201);
+ cookie=seller;
+ assert.equal((await call('messages'))[0].id,thread);
+ await call('messages',{thread,body:'Oui, deux lots.'},201);
+ cookie=buyer;
+ assert.equal((await call('messages?id='+thread))[1].body,'Oui, deux lots.');
+ await call('register',{email:'third@example.invalid',password:login.password});
+ await call('messages?id='+thread,undefined,404);
+ await call('messages',{thread,body:'Bonjour'},404);
+ assert.deepEqual(await call('messages'),[]);
+ console.log('OK conversation acheteur/vendeur, tiers exclu');
  console.log('OK publication, modération, carte, photo, auto-enchère refusée, offre idempotente');
 }finally{
  server?.close();await pool?.end();await db?.end();

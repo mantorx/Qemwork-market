@@ -21,3 +21,5 @@ Les premières consignes séparaient le modèle SQL, le catalogue et les parcour
 - Contact et rappel : enregistrement chiffré vérifié. Référence visible après succès. Pas de modèle génératif dans l’assistant : cinq étapes déterministes suffisent.
 - Interface : contrôle à 390 et 1366 px, tuiles cartographiques et logo chargés. Images de présentation illustratives, jamais utilisées comme lots clients.
 - Limites : voir [exploitation](README.md). Google et SMTP nécessitent leurs identifiants ; aucun prestataire financier n’est configuré. Le site local ne doit pas être présenté comme un service de paiement en production.
+## Parcours complémentaires
+Les fiches illustrées permettent de comprendre les sept produits de chaque catégorie sans créer de fausses offres. Pour une annonce publiée, la messagerie permet de poser une question au vendeur sans afficher ses coordonnées. La carte ne demande la localisation que sur action explicite. Le journal et les pages sécurité, conditions, confidentialité et IA sont accessibles sans compte.

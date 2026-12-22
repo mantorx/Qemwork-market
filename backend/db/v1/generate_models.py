@@ -96,7 +96,7 @@ lines+=['## Unicités partielles et règles procédurales','',
 '- Les droits d’accès et les droits publicitaires sont indépendants, chacun rattaché à un paiement distinct. Les FK composées interdisent le rattachement au mauvais devis, lot ou bénéficiaire.',
 '- Une offre acceptée et un devis restent immuables ; les conditions d’enchère sont figées après première offre. La publication, la modération, les permissions et la réconciliation exigent également le service applicatif.',
 '- Les instantanés de prix sont immuables ; la preuve de comparaison et la cohérence des unités sont contrôlées par le pipeline IA/données.','',
-'Voir README.md pour les arbitrages, la couverture et les limites de vérification.']
+'Voir CONCEPTION.md pour les arbitrages, la couverture et les limites de vérification.']
 (ROOT/'MLD_V1.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
 # Diagrammes conceptuels : liens métier dédupliqués et présentés avec les cardinalités.
 # src = parent ; dst = enfant ; les arguments sont les multiplicités SQL.

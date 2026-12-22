@@ -1,2 +1,0 @@
-# Client Web
-HTML, CSS, JavaScript natif et Leaflet. Aucun serveur distinct ni compilation. Lancer [le site](../README.md) via le backend. Les photos commerciales proviennent du serveur après modération ; la planche lots.png illustre les services seulement. Le logo officiel qemwork.jpeg n’est pas modifié. Les favoris, abonnements et consultations sont locaux à l’appareil. [Contrat](docs/WEB.md).

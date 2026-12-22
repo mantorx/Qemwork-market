@@ -1,4 +1,4 @@
-﻿const $ = selector => document.querySelector(selector);
+const $ = selector => document.querySelector(selector);
 const icons = {
   search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
   pin:'M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -77,7 +77,7 @@ function card(l){
     heart.setAttribute('aria-pressed',local.favorites.includes(id));
   }
   update(); heart.append(icon('heart'));
-  const meta=el('small',l.city+' · '+condition(l)); meta.prepend(icon('pin'));
+  const meta=el('small',l.city+' · '+condition(l)+distance(l)); meta.prepend(icon('pin'));
   info.append(meta,button(l.title,()=>details(l)),el('small',l.quantity+' '+l.unit+(auction(l)?' · Offre en cours':'')),el('strong',amount(l)));
   n.append(photo(l),heart,info); return n;
 }
@@ -124,27 +124,49 @@ function choice(label,values){
 }
 
 const cities={'Douala':[4.05,9.7],'Yaoundé':[3.87,11.52],'Bafoussam':[5.48,10.42],'Garoua':[9.3,13.4],'Kribi':[2.94,9.91]};
-const reasons=['Vente directe','Enchère','Publication','Paiement','Partenariat','Autre'];
+const reasons=['Vente directe','Enchère','Publication','Paiement','Partenariat','Confidentialité','Signaler une fraude','Autre'];
 let account={},map,layer,loading=false;
 function cityMap(node,name){
  const m=L.map(node,{scrollWheelZoom:false}).setView(cities[name],12);
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(m);
  return m;
 }
+let originPoint,me;
+function distance(l){
+ if(!originPoint||l.lat==null)return '';
+ return ' · ≈ '+(originPoint.distanceTo([Number(l.lat),Number(l.lng)])/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km';
+}
+$('#locate').onclick=()=>{
+ if(!map||!navigator.geolocation){$('#geo').textContent='Géolocalisation indisponible.';return}
+ $('#geo').textContent='Recherche de votre position…';
+ navigator.geolocation.getCurrentPosition(({coords})=>{
+  originPoint=L.latLng(coords.latitude,coords.longitude);me?.remove();
+  me=L.circleMarker(originPoint,{radius:8,color:'#176a48',fillOpacity:1}).bindTooltip('Votre position').addTo(map);
+  $('#geo').textContent='À vol d’oiseau, pas par route. Position en vert · précision GPS ± '+Math.round(coords.accuracy)+' m. Les zones de retrait sont arrondies.';
+  render();
+ },()=>{$('#geo').textContent='Position indisponible. Autorisez la localisation ou choisissez une ville.'},{timeout:12000});
+};
+$('#allLots').onclick=()=>{category=query.value=mode.value=city.value=$('#mapCity').value='';filter()};
 function markers(items){
  if(!map)return;
  layer.clearLayers();
+ const points=originPoint?[originPoint]:[];
+ $('#distances').replaceChildren();
  for(const l of items){
   if(l.lat==null||l.lng==null)continue;
   const pos=[Number(l.lat),Number(l.lng)], color=auction(l)?'#ef8015':'#10263f';
+  points.push(pos);
+  const label=l.title+' · '+l.city+distance(l);
+  $('#distances').append(button(label,()=>{map.setView(pos,14);details(l)}));
   const point=auction(l)?L.polygon([[pos[0]+.003,pos[1]],[pos[0],pos[1]+.003],[pos[0]-.003,pos[1]],[pos[0],pos[1]-.003]],{color,fillOpacity:1}):L.circleMarker(pos,{color,radius:8,fillOpacity:1});
-  point.addTo(layer).bindTooltip(el('span',l.title+' · '+amount(l))).on('click',()=>details(l));
+  point.addTo(layer).bindTooltip(el('span',label+' · '+amount(l))).on('click',()=>details(l));
  }
+ if(points.length)map.fitBounds(points,{padding:[26,26],maxZoom:13});
  $('#updated').textContent=items.length+' lot(s) · Actualisé à '+new Date().toLocaleTimeString('fr-FR');
 }
 function center(){
  const name=$('#mapCity').value;
- if(map)map.setView(cities[name],12);
+ if(map&&name)map.setView(cities[name],12);
 }
 async function load(){
  if(loading)return;
@@ -165,9 +187,9 @@ async function load(){
     const b=button(c.label,()=>{category=c.slug; filter()});b.value=c.slug;b.prepend(icon(c.slug));return b;
    }));
    for(const name of Object.keys(cities)){city.add(new Option(name,name));$('#mapCity').add(new Option(name,name))}
-   city.onchange=()=>{if(city.value){$('#mapCity').value=city.value;center()}filter()};
+   city.onchange=()=>{$('#mapCity').value=city.value;center();filter()};
    $('#mapCity').onchange=()=>{city.value=$('#mapCity').value;center();filter()};
-   if(window.L){map=cityMap('map','Douala');layer=L.layerGroup().addTo(map)}
+   if(window.L&&location.pathname==='/'){map=cityMap('map','Douala');layer=L.layerGroup().addTo(map)}
    else $('#map').textContent='Carte indisponible.';
   }
   if(!ready||changed){ready=true;render()}
@@ -200,20 +222,25 @@ function form(fields,label,handler){
  return bind(f,()=>handler(...fields.map(n=>n.lastChild?.value)));
 }
 function auth(register=false,after=actions.profile){
- const pw=field('Mot de passe · 12 à 128 caractères','password');
+ const pw=field('Mot de passe','password');pw.lastChild.placeholder='12 à 128 caractères';
  pw.lastChild.minLength=12;pw.lastChild.maxLength=128;pw.lastChild.autocomplete=register?'new-password':'current-password';
  const fields=[field('Adresse e-mail','email'),pw];
- if(register)fields.push(field('Téléphone','tel'));
- const google=el('a','Continuer avec Google');google.href='/auth/google';
- modal(register?'Créer mon compte':'Se connecter',form(fields,register?'Créer mon compte':'Connexion',async(email,password,phone)=>{
-  await post(register?'register':'login',{email,password,phone});
+ fields[0].lastChild.placeholder='vous@exemple.com';
+ const google=el('a','Continuer avec Google','google');google.href='/auth/google';
+ modal(register?'Créer mon compte':'Se connecter',...(account.google?[google]:[]),form(fields,register?'Créer mon compte':'Connexion',async(email,password)=>{
+  await post(register?'register':'login',{email,password});
   account=await get('session');$('#account').textContent='Mon compte';after();
- }),button(register?'J’ai déjà un compte':'Créer mon compte',()=>auth(!register,after)),...(account.google?[google]:[]));
+ }),button(register?'J’ai déjà un compte':'Créer mon compte',()=>auth(!register,after)));
+}
+function routeLink(l){
+ const a=el('a','Voir le trajet routier dans Google Maps ↗');
+ a.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(l.lat+','+l.lng)+'&travelmode=driving';
+ a.target='_blank';a.rel='noopener noreferrer';return a;
 }
 function details(l){
  local.seen=[l.id,...local.seen.filter(id=>id!==l.id)].slice(0,30);save();
  const follow=button(local.following.includes(l.category)?'Ne plus suivre cette catégorie':'Suivre : '+l.category_label,()=>{toggle(local.following,l.category);details(l)});
- modal(l.title,photo(l),el('strong',amount(l)),l.city+' · '+condition(l)+' · '+l.quantity+' '+l.unit,l.description,
+ modal(l.title,photo(l),el('strong',amount(l)),l.city+' · '+condition(l)+' · '+l.quantity+' '+l.unit+distance(l),l.description,...(l.lat!=null?[routeLink(l)]:[]),button('Écrire au vendeur',()=>conversation(l),'primary'),
   'Frais de mise en relation : '+money(Math.round(price(l)/20))+' (5 %). Le bien se règle directement au vendeur.',
   ...(auction(l)?['Clôture : '+new Date(l.ends_at).toLocaleString('fr-FR'),button('Faire une offre',()=>bid(l),'primary')]:
   ['Paiement en ligne indisponible. Aucun montant ne sera prélevé.',button('Me renseigner sur ce lot',()=>contactLot(l),'primary')]),follow);
@@ -251,6 +278,35 @@ function publish(){
  m.on('click',e=>{position=e.latlng;point?.remove();point=L.circleMarker(position,{color:'#f28c28',fillOpacity:1}).addTo(m)});
  dialog.addEventListener('close',()=>m.remove(),{once:true});
 }
+async function inbox(){
+ if(!account.email)return auth(false,inbox);
+ try{
+  const list=await get('messages');
+  modal('Messagerie',...(list.length?list.map(t=>button(t.title+' · '+(t.buying?'Achat':'Vente')+' · '+new Date(t.latest).toLocaleDateString('fr-FR'),()=>conversation(t,t.id))):['Aucune conversation. Ouvrez une annonce pour écrire au vendeur.']),button('Actualiser',inbox));
+ }catch{modal('Messagerie','Impossible de charger les messages. Vérifiez votre connexion.')}
+}
+async function conversation(l,id){
+ if(!account.email)return auth(false,()=>conversation(l,id));
+ const history=el('div','','thread'),box=el('label','Votre message'),input=el('textarea');
+ input.required=true;input.maxLength=1200;input.rows=3;box.append(input);
+ async function refresh(){
+  try{
+   const rows=await get('messages?id='+id);
+   history.replaceChildren(...rows.map(m=>{
+    const bubble=el('p',m.body,m.mine?'mine':'');
+    bubble.append(el('small',(m.mine?'Vous':'Interlocuteur')+' · '+new Date(m.sent_at).toLocaleString('fr-FR')));
+    return bubble;
+   }));history.scrollTop=history.scrollHeight;
+  }catch{history.textContent='Conversation indisponible.'}
+ }
+ modal(l.title,el('small','Ne communiquez ni coordonnées ni codes. Les 100 derniers messages sont affichés.'),history,
+ form([box],'Envoyer',async body=>{
+  const result=await post('messages',id?{thread:id,body}:{listing:l.id,body});
+  id=result.thread;input.value='';await refresh();
+ }),button('Toutes les conversations',inbox));
+ if(id)await refresh();
+ const timer=setInterval(()=>{if(!history.isConnected||!dialog.open)clearInterval(timer);else if(id&&!document.hidden)refresh()},8000);
+}
 function chat(){
  const values={channel:'callback'};
  const steps=[['first','Quel est votre prénom ?'],['last','Votre nom ?'],['reason','Quel est le motif de votre demande ?'],['phone','À quel numéro vous rappeler ?'],['area','Ville et quartier (facultatif)']];
@@ -271,6 +327,7 @@ function chat(){
  step(0);
 }
 const actions={
+ messages:inbox,
  home(){query.value=city.value=mode.value=category='';order.value='recent';filter();window.scrollTo(0,0)},
  search(){query.focus();query.scrollIntoView({block:'center'})},
  direct(){actions.home();mode.value='DIRECT';filter();$('#categories').scrollIntoView()},
@@ -287,7 +344,7 @@ const actions={
  },
  profile(){
   if(!account.email)return auth();
-  modal('Mon compte',account.email,button('Activité',actions.activity),button('Favoris sur cet appareil',actions.favorites),button('Abonnements',actions.subscriptions),form([],'Se déconnecter',async()=>{
+  modal('Mon compte',account.email,button('Messagerie',inbox),button('Activité',actions.activity),button('Favoris sur cet appareil',actions.favorites),button('Abonnements',actions.subscriptions),form([],'Se déconnecter',async()=>{
    await post('logout',{});location.reload();
   }));
  },
@@ -296,6 +353,7 @@ const actions={
 };
 for(const b of document.querySelectorAll('[data-action]'))b.onclick=()=>{
  const action=b.dataset.action;
+ if(location.pathname!=='/'&&['home','search'].includes(action)){location.href=action==='search'?'/#query':'/';return}
  if(ready||['chat','help','search','home'].includes(action))actions[action]();
  else modal('Chargement','Le catalogue n’est pas encore disponible.');
 };

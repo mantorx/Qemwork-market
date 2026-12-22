@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/jpeg" href="/qemwork.jpeg"><title>QemWork Market · Matériaux et équipements BTP</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/leaflet.css"><script defer src="/leaflet.js"></script><script defer src="/app.js"></script></head>
+<link rel="icon" type="image/jpeg" href="/qemwork.jpeg"><title>QemWork Market · Matériaux et équipements BTP</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/leaflet.css"><script defer src="/leaflet.js"></script><script defer src="/app.js"></script><script defer src="/journal.js"></script></head>
 <body>
 <header><div class="wrap bar">
 <a class="brand" href="./"><img src="/qemwork.jpeg" width="76" height="76" alt=""><span>QemWork<small>MARKET</small></span></a>
 <div class="search"><i data-icon="search"></i><input id="query" type="search" aria-label="Rechercher" placeholder="Rechercher un lot, un outil…"><label><i data-icon="pin"></i><select id="city" aria-label="Ville"><option value="">Toutes les villes</option></select></label></div>
 <button class="primary publish" data-action="publish"><i data-icon="plus"></i>Publier une annonce</button>
 <button data-action="favorites" aria-label="Favoris"><i data-icon="heart"></i></button><button data-action="activity" aria-label="Activité"><i data-icon="bell"></i></button><button class="login" data-action="profile" aria-label="Profil"><i data-icon="user"></i><span id="account">Connexion</span></button>
-</div></header>
+</div><div class="wrap links"><a href="/">Marché</a><a href="/#exemples">Produits</a><a href="/#carte">Carte</a><a href="/journal">Journal BTP</a><a href="/securite">Sécurité</a><button data-action="messages">Messagerie</button><a href="#contact">Contact</a></div></header>
 <main class="wrap">
-<section class="hero">
+<div id="market"><section class="hero">
 <svg viewBox="0 0 560 220" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
 <defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#7195ad" opacity=".22"/></pattern><pattern id="windows" width="29" height="23" patternUnits="userSpaceOnUse"><path d="M0 0H29V23H0Z" fill="#163451"/><path d="M3 4H26V20H3Z" fill="#345572"/></pattern><pattern id="truss" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 0L18 18M18 0L0 18" stroke="#f8a24a" fill="none"/></pattern></defs>
 <path fill="url(#grid)" d="M0 0H560V220H0Z"/><circle cx="360" cy="147" r="95" fill="#f59a38"/>
@@ -27,26 +27,24 @@
 <div class="row heading"><h2>Découvrir</h2><button data-action="subscriptions">Abonnements</button><a class="maplink" href="#carte">Voir la carte ↓</a></div>
 <div class="row filters"><div id="categories"></div><div class="sort"><select id="mode" aria-label="Mode de vente"><option value="">Tous les modes</option><option value="DIRECT">Direct</option><option value="AUCTION">Enchère</option></select><select id="order" aria-label="Trier"><option value="recent">Plus récentes</option><option value="oldest">Plus anciennes</option><option value="low">Prix croissant</option><option value="high">Prix décroissant</option></select></div></div>
 <div id="status" role="status"></div><section id="cards" aria-label="Annonces"></section>
-<div id="pages"></div>
+<div id="pages"></div><section id="exemples"></section>
 <section class="services" id="concept">
 <div class="intro"><span class="kicker">QEMWORK · IMMOBILIER & BTP</span><h2>Un surplus ici, une ressource ailleurs.</h2><p>Un chantier terminé, des matériaux en trop ? QemWork Market met en relation artisans, entreprises et particuliers au Cameroun. Donnez une seconde vie à vos équipements et trouvez les quantités qui manquent à votre chantier.</p></div>
 <div class="service"><div class="photo pic1" role="img" aria-label="Perforateur de chantier"></div><div><h3>Vente directe</h3><p>Vous connaissez le prix dès le départ. Comparez l’état, la quantité et la ville avant de vous déplacer.</p><button data-action="direct">Voir les ventes →</button></div></div>
 <div class="service"><div class="photo pic2" role="img" aria-label="Bétonnière sur un chantier"></div><div><h3>Enchères</h3><p>Fixez votre budget et suivez le montant minimum. La meilleure offre à la clôture obtient la priorité pendant 48 h.</p><button data-action="auction">Voir les enchères →</button></div></div>
 </section>
-<section class="block" id="carte"><div class="row"><h2>Autour de votre chantier</h2><select id="mapCity" aria-label="Centrer la carte"></select></div>
+<section class="block" id="carte"><div class="row"><h2>Autour de votre chantier</h2><select id="mapCity" aria-label="Centrer la carte"><option value="">Toutes les villes</option></select></div>
 <p class="muted">Zones approximatives · Les filtres du catalogue s’appliquent à la carte.</p>
-<div id="map" aria-label="Carte des lots"></div>
+<div class="row maptools"><button id="locate" class="primary">Estimer ma distance</button><button id="allLots">Tous les points</button></div><p id="geo" role="status" class="muted">Position facultative, non enregistrée. Distance à vol d’oiseau vers la zone de retrait.</p><div id="map" aria-label="Carte des lots"></div>
 <div class="legend"><span>● Vente directe</span><span>◆ Enchère en cours</span><small id="updated" role="status"></small></div></section>
-<section class="block contact" id="contact"><div><span class="kicker">CONTACT</span><h2>Parlons de votre projet.</h2><p>Une question sur un lot, une annonce ou les frais ? L’équipe QemWork vous répondra par téléphone ou par e-mail.</p><p>Les frais de mise en relation sont de 5 %. Le prix du bien se règle séparément au vendeur. Vérifiez le matériel avant toute remise.</p></div>
-<form id="request"><label>Nom<input name="last" autocomplete="family-name" required maxlength="60"></label><label>Prénom<input name="first" autocomplete="given-name" required maxlength="60"></label><label>Téléphone<input type="tel" name="phone" autocomplete="tel" required maxlength="21" placeholder="+237 6…"></label><label>E-mail<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
-<label class="wide">Motif<select name="reason" required></select></label><label class="wide">Message<textarea name="message" rows="4" required maxlength="1500"></textarea></label>
+<div id="distances"></div></div><section id="editorial"></section><section class="block contact" id="contact"><div><span class="kicker">CONTACT</span><h2>Parlons de votre projet.</h2><p>Une question sur un lot, une annonce ou les frais ? L’équipe QemWork vous répondra par e-mail.</p><p>Les frais de mise en relation sont de 5 %. Le prix du bien se règle séparément au vendeur. Vérifiez le matériel avant toute remise.</p></div>
+<form id="request"><h3 class="wide">Écrire à QemWork</h3><label>Nom<input name="last" autocomplete="family-name" required maxlength="60"></label><label>Prénom<input name="first" autocomplete="given-name" required maxlength="60"></label><label class="wide">E-mail<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
+<label class="wide">Motif<select name="reason" required></select></label><label class="wide">Message<textarea name="message" placeholder="Comment pouvons-nous vous aider ?" rows="4" required maxlength="1500"></textarea></label>
 <small class="wide">Ces informations servent uniquement à traiter votre demande. Ne transmettez aucun code de paiement.</small>
-<button class="primary wide">Envoyer ma demande</button><p class="wide" role="status"></p></form></section>
+<button class="primary wide">Envoyer ma demande →</button><p class="wide" role="status"></p></form></section>
 <button id="chat" aria-label="Demander un rappel à QemWork" data-action="chat"><svg viewBox="0 0 32 32" width="32" fill="none" stroke="white" stroke-width="2"><path d="M5 23a13 13 0 1 1 5 5l-8 2Z"/><path fill="white" stroke="none" d="M10 8c-5 4 4 16 11 15 3-1 4-4 2-5l-4-2-2 2-4-4 1-2-2-4Z"/></svg></button>
-<footer>QemWork Market · Cameroun <button data-action="help">Aide et sécurité</button></footer>
+<footer><span>QemWork Market · Cameroun</span><a href="/securite">Transactions sûres</a><a href="/politiques#usage">Conditions d’utilisation</a><a href="/politiques#donnees">Confidentialité</a><a href="/politiques#ia">Usage de l’IA</a></footer>
 </main>
 <nav aria-label="Navigation principale"><button data-action="home"><i data-icon="home"></i>Découvrir</button><button data-action="search"><i data-icon="search"></i>Rechercher</button><button data-action="publish"><i data-icon="plus"></i>Publier</button><button data-action="activity"><i data-icon="bell"></i>Activité</button><button data-action="profile"><i data-icon="user"></i>Profil</button></nav>
 <dialog aria-labelledby="title"><div class="row"><h2 id="title"></h2><button aria-label="Fermer" id="close">×</button></div><div id="body"></div></dialog>
 </body></html>
-
-

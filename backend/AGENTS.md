@@ -1,2 +1,0 @@
-# Consignes serveur
-Lire [les règles et prompts](../AGENTS.md), PROJECT.md, docs/STATUS.md, docs/HANDOFF.md et docs/rules. Valider à la frontière HTTP, paramétrer les requêtes SQL, vérifier les droits et documenter les impacts sur le client. Ne jamais utiliser une base de production comme base de test. Lancer npm test après modification et la recette isolée pour les écritures. Distinguer services configurés et tests réellement exécutés.

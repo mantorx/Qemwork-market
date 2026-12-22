@@ -1,2 +1,0 @@
-# API et données
-Voir [installation et exploitation](../README.md). Node.js, pg, Zod, Sharp, Nodemailer et Google OAuth. Depuis ce dossier : npm ci, npm start, npm test. Les tests de données utilisent un stockage isolé. [Contrat](docs/WEB.md) · [Validation SQL initiale](docs/VALIDATION_V1.md) · [Sécurité](../SECURITY.md).
