@@ -4,8 +4,9 @@ import { catalog, parseFilters } from './catalog.js';
 import { web } from './web.js';
 
 const assets = new Map([
+  ['/qemat.js',['qemat.js','text/javascript; charset=utf-8']],
   ['/experience.js',['experience.js','text/javascript; charset=utf-8']],
-  ...Array.from({length:36},(_,i)=>['/media/'+i+'.webp',['media/'+i+'.webp','image/webp']]),
+  ...Array.from({length:41},(_,i)=>['/media/'+i+'.webp',['media/'+i+'.webp','image/webp']]),
   ['/journal.js',['journal.js','text/javascript; charset=utf-8']],
   ['/securite',['index.html','text/html; charset=utf-8']],
   ['/journal',['index.html','text/html; charset=utf-8']],

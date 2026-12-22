@@ -47,6 +47,14 @@ try{
  await call('login',login);
  console.log('OK inscription, session, révocation, connexion');
  const photo=(await readFile(new URL('../../frontend/qemwork.jpeg',import.meta.url))).toString('base64');
+ const request={channel:'qemat',message:'Question sur les conditions',reason:'Assistance',files:[{type:'jpeg',data:photo}]};
+ await call('contact',request,201);
+ const saved=(await db.query('SELECT payload FROM market_private.inquiries ORDER BY created_at DESC LIMIT 1')).rows[0];
+ const payload=JSON.parse(vault(process.env.DATA_KEY).open(saved.payload));
+ assert.equal(payload.files[0].format,'webp');
+ assert.equal(payload.email,login.email);
+ await call('contact',{...request,files:Array(4).fill(request.files[0])},400);
+ console.log('OK assistance authentifiée, conversion et plafond de trois fichiers');
  const lot={title:'Lot de test',description:'En bon état',category:'outillage',city:'Douala',condition:'USED',quantity:1,unit:'lot',mode:'AUCTION',price:50000,lat:4.052,lng:9.701,photo};
  const {id}=await call('publish',lot,201);
  assert.equal((await call('activity'))[0].state,'REVIEW');

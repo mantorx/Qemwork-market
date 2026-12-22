@@ -245,10 +245,7 @@ function details(l){
   ...(auction(l)?['Clôture : '+new Date(l.ends_at).toLocaleString('fr-FR'),button('Faire une offre',()=>bid(l),'primary')]:
   ['Paiement en ligne indisponible. Aucun montant ne sera prélevé.',button('Me renseigner sur ce lot',()=>contactLot(l),'primary')]),follow);
 }
-function contactLot(l){
- dialog.close();$('#request [name=message]').value='Concernant '+l.title+' ('+l.id+') : ';
- $('#request [name=reason]').value='Vente directe';location.hash='contact';$('#request input').focus();
-}
+function contactLot(l){dialog.close();startRequest('Assistance','Concernant '+l.title+' : ')}
 function bid(l){
  if(!account.email)return auth(false,()=>bid(l));
  const value=field('Offre en FCFA','number',l.minimum),key=crypto.randomUUID();
@@ -307,7 +304,7 @@ async function conversation(l,id){
  if(id)await refresh();
  const timer=setInterval(()=>{if(!history.isConnected||!dialog.open)clearInterval(timer);else if(id&&!document.hidden)refresh()},8000);
 }
-function chat(){openQemat()}
+function chat(){dialog.close();openQemat()}
 const actions={
  messages:inbox,
  home(){query.value=city.value=mode.value=category='';order.value='recent';filter();window.scrollTo(0,0)},
@@ -339,12 +336,6 @@ for(const b of document.querySelectorAll('[data-action]'))b.onclick=()=>{
  if(ready||['chat','help','search','home'].includes(action))actions[action]();
  else modal('Chargement','Le catalogue n’est pas encore disponible.');
 };
-const request=$('#request');
-for(const reason of reasons)request.elements.reason.add(new Option(reason,reason));
-bind(request,async()=>{
- const result=await post('contact',{channel:'contact',...Object.fromEntries(new FormData(request))});
- request.reset();return 'Merci ! Votre demande est enregistrée. Référence : '+result.id+(result.mailed?' · Accusé confié au serveur de messagerie.':' · Accusé par e-mail non envoyé.');
-});
 if(location.search==='?auth=failed')modal('Connexion Google impossible','Réessayez ou utilisez votre adresse e-mail et votre mot de passe.');
 load();
 setInterval(()=>{if(!document.hidden)load()},15000);

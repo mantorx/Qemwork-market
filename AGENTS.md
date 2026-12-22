@@ -27,4 +27,6 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 
 - Frontend : HTML, CSS et JavaScript natifs. Utiliser uniquement le fichier officiel qemwork.jpeg. Vérifier sur le serveur HTTP en mobile et bureau, y compris les états sans résultat. Ne pas confondre illustrations et offres publiées.
 - Backend : séparer les accès privés et publics, valider entrées et permissions dans le serveur. Lancer npm test et la recette isolée pour les écritures. Documenter les contrats de part et d’autre avant de les synchroniser.
-7. Alléger la navigation et le contact, animer cinq photos et remplacer le guide Qemat par Qemat, guide local sans collecte d’identité.
+7. Alléger la navigation et le contact, animer cinq photos et remplacer le rappel guidé par Qemat, guide local sans collecte d’identité.
+
+8. Panneau vert non bloquant, contact et publicité via Qemat sans formulaire séparé, trois pièces maximum, bénéfices animés et pied de page avec accès rapides.

@@ -13,3 +13,6 @@ Ce document décrit des mesures concrètes, pas une garantie d’inviolabilité 
 10. **Images et exploitation** : plafond de pixels et d’octets, formats limités, réencodage WebP, revue humaine, erreurs génériques et tests isolés.
 
 Avant ouverture publique : rotation des secrets partagés, coffre de clés et sauvegardes protégées, HTTPS, validation d’adresse locale et récupération de compte, politique de conservation et suppression des demandes, supervision des quotas, revue des droits et audit indépendant. Ne pas partager les écrans de support. Le serveur de paiement devra vérifier les notifications signées du prestataire avant tout déblocage.
+
+## Qemat
+Le dialogue reste local sauf demande confirmée. Limites : trois pièces de 2 Mo, validation du contenu, conversion en worker à durée et mémoire JS limitées, sans conservation des originaux. Les données restent chiffrées et ne sont pas publiées. La détection des informations sensibles est partielle. Un worker n’est pas une isolation système ; prévoir analyse antivirus et traitement cloisonné avant exposition publique.

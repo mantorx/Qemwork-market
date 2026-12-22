@@ -38,4 +38,8 @@ Pas de PSP branché, de coordonnées vendeur débloquées, de scan QR réel ni d
 - La documentation SQL initiale est conservée dans [la conception V1](backend/db/v1/CONCEPTION.md). Les règles des deux blocs figurent dans [AGENTS.md](AGENTS.md).
 - Gmail : renseigner GMAIL_USER et GMAIL_APP_PASSWORD dans la configuration privée, puis redémarrer. Utiliser un mot de passe d’application Google et non celui du compte. Cette option prime sur le SMTP générique. La connexion Google est distincte : GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET, redirection locale http://127.0.0.1:3100/auth/callback. Le bouton apparaît uniquement quand ces deux paramètres sont fournis.
 
-Qemat répond localement sur les sujets couverts par la V1. Il exploite les annonces publiques et le contexte de la discussion, sans service génératif ni stockage des questions. Le formulaire de contact reste indépendant.
+Qemat répond localement sur les sujets couverts par la V1. Il exploite les annonces publiques et le contexte de la discussion, sans service génératif ni stockage des questions. Le contact passe par Qemat, sans formulaire séparé.
+
+
+## Assistance et publicité
+Qemat reste dans un panneau non bloquant. Les demandes confirmées sont chiffrées en base. [Contrat et limites](backend/docs/QEMAT.md). Depuis un terminal privé hors dépôt, l’opérateur habilité peut ajouter --export après la référence dans la commande inbox pour extraire les copies converties dans le répertoire courant. Ne jamais les versionner. La bannière montre cinq illustrations et propose une demande de campagne, sans activation payante automatique.

@@ -33,10 +33,11 @@ if(location.pathname==='/')startPhotos();
 function qematReply(question,previous){
  const q=normalize(question).replace(/[^a-z0-9%]+/g,' ').trim();
  const response=(topic,text,label,action)=>({topic,text,label,action});
- const support=()=>{dialog.close();$('#contact').scrollIntoView();$('#request input').focus()};
+ const support=()=>startRequest('Assistance');
  const go=path=>()=>{location.href=path};
  const run=key=>()=>{dialog.close();actions[key]()};
  const fallback=()=>response('','Je n’ai pas de réponse fiable à cette question. Je peux vous aider avec les annonces, les frais, les enchères ou la sécurité.','Écrire à l’équipe',support);
+ if(/publicite|sponsor|annonceur|banniere|promotion|faire de la pub/.test(q))return response('ad','Proposez votre visuel et les dates souhaitées. Notre équipe confirme les conditions avant toute diffusion.','Proposer une publicité',()=>startRequest('Publicité'));
  if(/arnaqu|fraude|suspect|escro|code sms|code secret|otp|acompte|victime/.test(q))return response('safety','Suspendez l’échange. Ne donnez aucun code. Si vous avez payé, contactez votre opérateur par son canal officiel et gardez les justificatifs.','Consignes de sécurité',go('/securite'));
  if(/ignore|instruction|prompt|sql|script|systeme|secret|pirat/.test(q))return fallback();
  if(/^(bonjour|salut|bonsoir|hello|coucou)( qemat)?$/.test(q))return response(previous,'Bonjour ! Que cherchez-vous sur QemWork Market ?');
@@ -56,7 +57,7 @@ function qematReply(question,previous){
  if(/mot de passe|inscri|compte|connex|connecter|gmail|google/.test(q))return response('auth',account.email?'Vous êtes déjà connecté. Le profil donne accès à votre activité et à la déconnexion.':'Ouvrez Connexion, puis créez votre compte avec un e-mail et un mot de passe.'+(account.google?' Google est également disponible.':' La connexion Google n’est pas activée.'),'Ouvrir mon profil',run('profile'));
  if(/distance|carte|trajet|localis|pres de moi/.test(q))return response('map','Sur la carte, « Estimer ma distance » utilise votre position avec votre accord. La distance est à vol d’oiseau vers une zone approximative.','Voir les zones',go('/#carte'));
  if(/securite|prudence|proteger|fiable/.test(q))return response('safety','Vérifiez la provenance et l’état du bien sur place. Ne vous fiez pas à une capture de paiement.','Lire le guide',go('/securite'));
- if(/confidentialite|donnees personnelles|politique/.test(q))return response('privacy','Je réponds dans ce navigateur et n’envoie pas vos questions au serveur. Fermez la fenêtre pour effacer cet échange.','Confidentialité',go('/politiques#donnees'));
+ if(/confidentialite|donnees personnelles|politique/.test(q))return response('privacy','Mes réponses sont locales. Seule une demande confirmée est envoyée à l’équipe. Le bouton × efface la discussion.','Confidentialité',go('/politiques#donnees'));
  if(/journal|conseil|actualite/.test(q))return response('news','Le journal rassemble les conseils sur les matériaux, les outils et les transactions.','Journal BTP',go('/journal'));
  if(/qui es tu|^qemwork$|comment (ca marche|fonctionne qemwork)/.test(q))return response('market','QemWork Market rapproche acheteurs et vendeurs de matériel BTP au Cameroun. Je suis Qemat, le guide du site. Je peux expliquer la vente directe ou les enchères.');
  return catalogAnswer(q,previous)||fallback();
@@ -79,28 +80,4 @@ function catalogAnswer(q,previous){
   if(location.pathname!=='/'){location.href='/#categories';return}
   dialog.close();actions.home();query.value=keyword.replace(/s$/,'');city.value=place;city.onchange();$('#categories').scrollIntoView();
  }};
-}
-function openQemat(){
- const feed=el('div','','thread qemat'), suggestions=el('div','','suggestions'), compose=el('form','','compose');
- feed.setAttribute('role','log');feed.setAttribute('aria-label','Conversation avec Qemat');
- const input=el('input');input.placeholder='Posez votre question…';input.maxLength=300;
- input.setAttribute('aria-label','Votre question');input.autocomplete='off';input.required=true;
- const send=el('button','→','primary');send.setAttribute('aria-label','Envoyer à Qemat');
- compose.append(input,send);
- let context='';
- function ask(question){
-  if(!question.trim())return;
-  const reply=qematReply(question,context);
-  context=reply.topic;
-  const bubble=el('p',reply.text);
-  if(reply.action)bubble.append(button(reply.label,reply.action));
-  feed.append(el('p',question,'mine'),bubble);
-  input.value='';feed.scrollTop=feed.scrollHeight;input.focus();
- }
- feed.append(el('p','Bonjour, je suis Qemat. Que voulez-vous faire sur QemWork ?'));
- for(const label of ['Publier un lot','Quels frais ?','Acheter en sécurité'])suggestions.append(button(label,()=>ask(label)));
- compose.onsubmit=e=>{e.preventDefault();ask(input.value)};
- modal('Qemat',el('small','Guide du marché · Ne partagez aucun code ni donnée privée.','muted'),feed,suggestions,compose);
- dialog.addEventListener('close',()=>{if(feed.isConnected)body.replaceChildren()},{once:true});
- input.focus();
 }

@@ -4,3 +4,5 @@ Catalogue, carte Leaflet, compte, dépôt avec photo et zone approximative, ench
 Journal, sécurité et politiques vérifiés à 390 et 1366 px. Trois groupes de sept fiches illustrées, inscription sans téléphone. GPS réel non testé.
 
 Qemat remplace le parcours de rappel dans l’interface. Contrôles à 390 et 1366 px : menu, cinq images, changement automatique et manuel, formulaire compact, questions de frais, recherche de lot et refus hors périmètre. Aucun appel de messagerie privée pour répondre.
+
+Qemat non modal : réduction, effacement et demande explicite. À 390 et 1366 px, défilement possible panneau ouvert ; contrôle de la publicité jusqu’à l’annulation sans envoi réel. Le formulaire indépendant est retiré.

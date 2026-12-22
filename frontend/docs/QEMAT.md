@@ -1,0 +1,1 @@
+[Contrat serveur](../../backend/docs/QEMAT.md). Questions locales sans identité. L’envoi à l’équipe est distinct et explicite : récapitulatif du message, adresse de réponse et pièces facultatives. Réduction sans perte de la discussion dans la page ; fermeture avec effacement. Aucun document dans le stockage navigateur.

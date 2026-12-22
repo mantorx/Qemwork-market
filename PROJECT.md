@@ -9,7 +9,7 @@ QemWork Market relie ces deux publics au Cameroun. La vente directe donne un pri
 1. **Besoin (45 s).** Présenter les deux chantiers et montrer les blocs de services. Le logo officiel et les couleurs marine et orange assurent la continuité avec QemWork.
 2. **Acheteur (60 s).** Chercher une catégorie, sélectionner une ville, examiner la carte. Cercle marine : direct ; losange orange : enchère. Une carte vide indique l’absence de lots publiés, pas un stock inventé.
 3. **Vendeur (60 s).** Montrer l’inscription, le dépôt avec photo et zone de retrait, puis le statut en vérification. Ne pas saisir de mot de passe à l’écran devant le jury.
-4. **Relation client (45 s).** Montrer le guide Qemat et le formulaire complet. Expliquer pourquoi l’accusé en base et le mail sont deux résultats différents.
+4. **Relation client (45 s).** Montrer Qemat et la confirmation de contact. Expliquer pourquoi l’accusé en base et le mail sont deux résultats différents.
 5. **Architecture et preuves (90 s).** Navigateur → API Node → PostgreSQL. Montrer les commits, les tests et la séparation des données privées. Deux offres concurrentes doivent être arbitrées par la base, pas par l’ordre des clics dans le navigateur.
 
 ## Démarche agentique

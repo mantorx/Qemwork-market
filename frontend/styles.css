@@ -186,3 +186,43 @@ dialog .google{display:block;background:#f3f6fa}#body>img{width:100%;border-radi
  #chat{height:44px;font-size:13px;padding:0 12px}
 }
 @media(prefers-reduced-motion:reduce){#slides img{transform:none;transition:none}}
+/* Qemat ne crée ni fond bloquant ni verrou de défilement. */
+#chat{background:#087c50;box-shadow:0 6px 24px #073c2b35;z-index:10}
+#chat[aria-expanded=true],#assistant[hidden],#assistant [hidden]{display:none}
+#assistant{position:fixed;right:22px;bottom:22px;width:min(370px,calc(100vw - 28px));height:min(495px,72dvh);z-index:12;background:white;display:flex;flex-direction:column;border:1px solid #d5e6db;border-radius:22px;overflow:hidden;box-shadow:0 12px 48px #123b3036;text-align:left}
+.qtop{background:#08664e;display:flex;align-items:center;color:white;padding:10px 12px 10px 18px}
+.qtop div{margin-right:auto}.qtop small{display:block;color:#ceefdf}.qtop button{font-size:23px}
+#assistant .thread{height:auto;min-height:0;flex:1;padding:14px;background:#eff7f2;overscroll-behavior:contain}
+#assistant .thread p{background:white;border-radius:4px 15px 15px;padding:12px;overflow-wrap:anywhere;box-shadow:0 1px 3px #0e493411;font-size:14px}
+#assistant .thread .mine{background:#ccf5da;color:#123e2c;border-radius:15px 4px 15px 15px}
+#assistant .thread button,#assistant .suggestions button{color:#08664e;border:1px solid #cce4d9;overflow-wrap:anywhere;max-width:100%;min-height:38px}
+#assistant .suggestions{padding:9px;overflow:auto;max-height:36%;flex-shrink:0}
+#assistant .compose{padding:0 10px 10px;display:grid}
+#assistant textarea{min-width:0;resize:none;font-size:16px}
+#assistant .compose button,#assistant .suggestions .primary{background:#087c50;color:white}
+#assistant .suggestions small{width:100%}
+.benefits{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:0 0 32px}
+.benefits article{display:grid;grid-template-columns:30% 1fr;align-items:center}
+.benefits img{height:100%;width:100%;object-fit:cover;position:absolute;inset:0 auto 0 0;width:30%}
+.benefits article>div{grid-column:2;padding:20px}
+.benefits small,#publicite .row small{color:#914300;font-size:11px;letter-spacing:1.6px;font-weight:800}
+.benefits h2{margin:6px 0;font-size:21px}.benefits p{font-size:14px;color:var(--muted)}
+.benefits button,.benefits a{display:inline-flex;align-items:center;padding:0;min-height:44px;font-weight:700;color:var(--ink);text-decoration:none;font-size:14px}
+#publicite{margin:40px 0}#publicite .row,.adbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#adPhotos{width:100%;margin-top:16px;position:relative;overflow:hidden;border-radius:18px;aspect-ratio:5.18;min-height:160px}
+#adPhotos img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;opacity:0;transition:opacity .8s ease-in-out}
+#adPhotos .active{opacity:1}.adbar{color:var(--muted)}
+@keyframes lift{from{transform:translateY(15px);opacity:.2}to{transform:none;opacity:1}}
+.rise{animation:lift .55s ease-out both}.benefits article+article.rise{animation-delay:.11s}
+.sitefoot{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;background:#10263f;color:white;align-items:start;padding:36px 4%;gap:30px;border-radius:22px;margin-bottom:28px}
+.sitefoot h3{margin:0 0 12px;font-size:16px}.sitefoot a,.sitefoot button{display:block;text-align:left;background:none;color:#dae6ef;padding:6px 0;text-decoration:none;min-height:0;font-size:14px;font-weight:450}
+.sitefoot a:hover,.sitefoot button:hover{color:#ffb66c}
+.sitefoot .signature{display:inline-flex;align-items:center;background:white;color:#10263f;padding:0 14px 0 0;border-radius:12px;font-size:19px;font-weight:800;overflow:hidden}
+.sitefoot p{max-width:26ch;margin-top:12px;line-height:1.6;color:#c2d2df}
+.sitefoot>small{grid-column:1/-1;border-top:1px solid #ffffff30;color:#c2d2df;padding-top:18px}
+@media(max-width:900px){.benefits{grid-template-columns:1fr}.sitefoot{grid-template-columns:1fr 1fr}}
+@media(max-width:800px){#assistant{right:12px;bottom:calc(78px + env(safe-area-inset-bottom));height:min(460px,62dvh)}}
+@media(max-width:540px){.benefits article>div{padding:12px}.benefits h2{font-size:18px}.sitefoot{padding:22px 18px 56px;gap:24px 12px}.sitefoot .signature{font-size:15px}.sitefoot a,.sitefoot button{font-size:13px}.adbar small{max-width:62%}#assistant{width:calc(100vw - 24px)}}
+@media(prefers-reduced-motion:reduce){.rise{animation:none}#adPhotos img{transition:none}}
+
+#assistant .compose[hidden]{display:none}

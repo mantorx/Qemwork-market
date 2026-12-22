@@ -1,3 +1,4 @@
+import {uploads,sanitize} from './attachments.js';
 import {z} from 'zod';
 import nodemailer from 'nodemailer';
 import {OAuth2Client} from 'google-auth-library';
@@ -15,6 +16,7 @@ const phone=z.string().regex(/^\+?[0-9][0-9 ()-]{6,20}$/).refine(v=>/^\d{8,15}$/
 export const reasons=['Vente directe','Enchère','Publication','Paiement','Partenariat','Confidentialité','Signaler une fraude','Autre'];
 const personal={first:name,last:name,phone:phone.optional(),reason:z.enum(reasons)};
 export const contact=z.discriminatedUnion('channel',[
+ z.strictObject({channel:z.literal('qemat'),reason:z.enum(['Assistance','Publicité']),email:email.optional(),message:text(1500),files:uploads}),
  z.strictObject({...personal,channel:z.literal('contact'),email,message:text(1500)}),
  z.strictObject({...personal,phone,channel:z.literal('callback'),area:text(100).optional()})
 ]);
@@ -141,10 +143,16 @@ export function web(pool){
    if(req.method!=='POST')fail(404,'Route indisponible.');
    if(req.headers.origin!==origin)fail(403,'Origine non autorisée.');
    limit(ip+'write',50);
-   const data=await read(req,path==='/api/publish'&&user?2800000:10000);
+   if(path==='/api/contact')limit(ip+'contact',6);
+   const data=await read(req,path==='/api/contact'?8020000:path==='/api/publish'&&user?2800000:10000);
    if(path==='/api/contact'){
-    limit(ip+'contact',6);
     const input=contact.parse(data);
+    if(input.channel==='qemat'){
+     if(user)input.email=open(user.email_ciphertext);
+     if(!input.email)fail(400,'Une adresse de réponse est nécessaire.');
+     if(/(?:\d[ -]*){13,19}|(?:mot de passe|code pin|otp)\s*[:=]/i.test(input.message))fail(400,'Retirez les données sensibles.');
+     input.files=await sanitize(input.files);
+    }
     const {id}=await one(pool,'INSERT INTO market_private.inquiries(payload) VALUES($1) RETURNING id',[seal(JSON.stringify(input))]);
     let mailed=false;
     if(input.email&&smtp){
