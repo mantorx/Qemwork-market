@@ -21,4 +21,11 @@ nav button{background:transparent;border:none}
 #feedback:not(:empty){margin:12px 0}#pager{justify-content:center;margin-top:22px}
 dialog{border:none;border-radius:20px;padding:24px;width:min(550px,94%);color:inherit;max-height:88dvh;overflow-wrap:anywhere}
 dialog::backdrop{background:#10263f99}dialog .heading{flex-wrap:nowrap}#detail{display:grid;gap:15px;margin-top:16px;white-space:pre-wrap}#detail img{width:100%;max-height:310px;object-fit:contain;background:#f4f6f8;border-radius:12px}
-@media(max-width:680px){#metrics{grid-template-columns:1fr 1fr;gap:8px}#metrics button{padding:12px;font-size:13px}header span{display:none}nav button{padding:9px}.record{gap:10px}.record .actions{width:100%}main{margin:22px auto}}
+@media(max-width:680px){#metrics{grid-template-columns:1fr 1fr;gap:8px}#metrics button{padding:12px;font-size:13px}header span{display:none}nav button{padding:9px}.record{gap:10px}.record .actions{width:100%}main{margin:22px auto}}.summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:22px}
+.summary section{padding:20px;border:1px solid #dfe5eb;border-radius:16px;background:white}
+.summary h2{font-size:18px;letter-spacing:-.4px}
+.summary .heading button{border:0;color:#914400;padding:6px;background:transparent}
+.summary .record{margin:12px 0 0;padding:14px 0 0;border:none;border-top:1px solid #edf0f4;border-radius:0}
+.summary .record p{font-size:12px}.summary .sub{padding:14px 0}
+.summary .record .actions button{background:#10263f;color:white}
+@media(max-width:900px){.summary{grid-template-columns:1fr}.summary section{padding:15px}}

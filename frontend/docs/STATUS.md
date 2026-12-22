@@ -8,3 +8,5 @@ Qemat remplace le parcours de rappel dans l’interface. Contrôles à 390 et 13
 Qemat non modal : réduction, effacement et demande explicite. À 390 et 1366 px, défilement possible panneau ouvert ; contrôle de la publicité jusqu’à l’annulation sans envoi réel. Le formulaire indépendant est retiré.
 
 Console /admin : cinq rubriques testées sur base isolée à 390 et 1366 px, contrôle du visuel et du refus hors session. Accès depuis le profil administrateur.
+
+Accueil administrateur : quatre sections, consultation Qemat et reconnexion contrôlées sur le serveur HTTP ; affichage à 390 et 1366 px sans débordement.

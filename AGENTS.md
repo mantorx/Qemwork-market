@@ -32,3 +32,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 8. Panneau vert non bloquant, contact et publicité via Qemat sans formulaire séparé, trois pièces maximum, bénéfices animés et pied de page avec accès rapides.
 
 9. Synchroniser les commits GitHub, puis développer et tester la console d’administration V1 avec accès réservé.
+
+10. Diagnostiquer la console vide et afficher les dossiers réels, les actions disponibles et les décisions récentes dès la connexion.

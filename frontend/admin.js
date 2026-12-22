@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 const dialog=$('dialog'),detail=$('#detail'),gate=$('#gate'),dashboard=$('#dashboard');
-let data,tab='listings',page=1,requestId=0;
-const tabs={listings:'Annonces',accounts:'Utilisateurs',support:'Demandes Qemat',ads:'Publicités',history:'Historique'};
+let data,tab='home',page=1,requestId=0;
+const tabs={home:'Vue d’ensemble',listings:'Annonces',accounts:'Utilisateurs',support:'Demandes Qemat',ads:'Publicités',history:'Historique'};
 const labels={REVIEW:'À vérifier',PUBLISHED:'Publié',REJECTED:'Refusé',ACTIVE:'Actif',DISABLED:'Suspendu',DELETED:'Supprimé',NEW:'Nouveau',PROCESSING:'En cours',LIVE:'En diffusion',RESOLVED:'Clôturé'};
 const verbs={approve:'Publier',reject:'Refuser',disable:'Suspendre',enable:'Réactiver',process:'Prendre en charge',resolve:'Clôturer',display:'Diffuser le premier visuel',withdraw:'Retirer la bannière',grant_admin:'Attribution du rôle administrateur'};
 function el(tag,text='',cls=''){
@@ -11,16 +11,17 @@ function btn(label,fn,cls=''){
  const b=el('button',label,cls);b.onclick=fn;return b;
 }
 function date(value){return new Date(value).toLocaleString('fr-FR',{timeZone:'Africa/Douala',dateStyle:'medium',timeStyle:'short'})}
-function block(message){
+function block(message,status){
  data=null;dialog.close();dashboard.hidden=true;
  for(const id of ['#metrics','#rows','#detail'])$(id).replaceChildren();
  const a=el('a','Retour au marché');a.href='/';
- gate.replaceChildren(el('small','QEMWORK MARKET'),el('h1','Accès réservé'),el('p',message),a,btn('Vérifier à nouveau',()=>load()));
+ if(status===401){a.href='/?connexion=admin';a.textContent='Se connecter'}
+ gate.replaceChildren(el('small','QEMWORK MARKET'),el('h1',status===401?'Connexion nécessaire':status===403?'Accès réservé':'Console indisponible'),el('p',message),a,btn('Vérifier à nouveau',()=>load()));
 }
 async function api(path,body){
  const res=await fetch('/api/admin'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
  const result=await res.json();
- if(res.status===401||res.status===403)block(res.status===401?'Connectez-vous depuis le marché avec un compte administrateur.':'Votre compte ne dispose pas du rôle administrateur.');
+ if(res.status===401||res.status===403)block(res.status===401?'Connectez-vous avec votre compte administrateur pour consulter les dossiers.':'Votre compte ne dispose pas du rôle administrateur.',res.status);
  if(!res.ok)throw Error(result.error||'Service indisponible.');
  return result;
 }
@@ -32,10 +33,12 @@ async function load(message=''){
   data=result;gate.replaceChildren();dashboard.hidden=false;
   $('#feedback').textContent=message;
   render();
- }catch(e){if(id===requestId&&data)block('Session interrompue. Vérifiez votre connexion.');else if(!gate.querySelector('a'))block('Service indisponible.')}
+ }catch(e){if(id===requestId&&(!gate.querySelector('a')||data))block('Données indisponibles. Vérifiez que le serveur est démarré puis réessayez.')}
 }
 function select(name){tab=name;page=1;load()}
 function render(){
+ $('#dashboard h1').textContent=tabs[tab];
+ $('#pager').replaceChildren();
  const metrics=[['active','Comptes actifs','accounts'],['review','Lots à vérifier','listings'],['pending','Demandes à traiter','support'],['live','Visuels en ligne','ads']];
  $('#metrics').replaceChildren(...metrics.map(([key,label,name])=>{
   const b=btn(label,()=>select(name));b.append(el('strong',data.counts[key]));return b;
@@ -43,14 +46,42 @@ function render(){
  $('nav').replaceChildren(...Object.entries(tabs).map(([name,label])=>{
   const b=btn(label,()=>select(name));b.setAttribute('aria-pressed',name===tab);return b;
  }));
+ if(tab==='home')return summary();
  const list=data.lists[tab];
- $('#rows').replaceChildren(...list.slice(0,25).map(record));
- if(!list.length)$('#rows').append(el('p','Aucun élément dans cette rubrique.'));
+ $('#rows').replaceChildren(...list.slice(0,25).map(r=>record(r,tab)));
+ if(!list.length)$('#rows').append(el('p',empty[tab]));
+ if(page===1&&list.length<=25)return;
  const prev=btn('Précédent',()=>{page--;load()}),next=btn('Suivant',()=>{page++;load()});
  prev.disabled=page===1;next.disabled=list.length<=25;
  $('#pager').replaceChildren(prev,'Page '+page,next);
 }
-function record(r){
+const empty={
+ listings:'Aucune annonce déposée. Les exemples du catalogue ne sont pas des annonces à modérer.',
+ accounts:'Aucun compte sur cette page.',
+ support:'Aucune demande envoyée à l’équipe. Les conversations locales avec Qemat restent privées.',
+ ads:'Aucune campagne proposée. Les illustrations du carrousel ne sont pas des publicités clientes.',
+ history:'Aucune décision enregistrée.'
+};
+function summary(){
+ const grid=el('div','','summary');
+ const sections=[
+  ['support','Demandes à traiter',r=>r.state!=='RESOLVED','Aucune demande en attente.'],
+  ['listings','Annonces à vérifier',r=>r.status==='REVIEW','Aucune annonce en attente de vérification.'],
+  ['ads','Campagnes publicitaires',r=>r.state!=='RESOLVED','Aucune campagne à traiter ou en diffusion.'],
+  ['history','Dernières décisions',()=>true,empty.history]
+ ];
+ for(const [key,title,include,placeholder] of sections){
+  const section=el('section'),head=el('div','','heading');
+  head.append(el('h2',title),btn('Voir tout →',()=>select(key)));
+  section.append(head);
+  const items=data.lists[key].filter(include).slice(0,3);
+  if(!items.length)section.append(el('p',placeholder,'sub'));
+  for(const item of items)section.append(record(item,key));
+  grid.append(section);
+ }
+ $('#rows').replaceChildren(grid);
+}
+function record(r,tab){
  const row=el('article','','record'),copy=el('div'),actions=el('div','','actions');
  const name=r.title||(r.action?verbs[r.action]||r.action:tab==='accounts'?r.admin?'Administrateur':'Compte':tab==='ads'?'Campagne':'Dossier');
  copy.append(el('strong',name),el('p',date(r.created_at||r.occurred_at)+' · '+(r.city?r.city+' · ':'')+(r.id||r.object_id||'')));
@@ -59,7 +90,7 @@ function record(r){
  if(state)row.append(el('span',labels[state]||state,'tag'));
  if(tab==='accounts'&&!r.admin&&r.status!=='DELETED'){
   actions.append(actionButton(r,r.status==='ACTIVE'?'disable':'enable'));
- }else if(tab!=='history'&&tab!=='accounts')actions.append(btn('Examiner →',()=>inspect(r)));
+ }else if(tab!=='history'&&tab!=='accounts')actions.append(btn('Examiner →',()=>inspect(r,tab)));
  if(actions.children.length)row.append(actions);
  return row;
 }
@@ -77,7 +108,7 @@ function actionButton(r,action){
   show(verbs[action]+' ?',el('p',r.title||r.id),el('p',warning[action]||'Cette décision sera enregistrée dans l’historique.'),confirm,btn('Annuler',()=>dialog.close()));
  },['disable','reject','withdraw'].includes(action)?'danger':'primary');
 }
-async function inspect(r){
+async function inspect(r,tab){
  const actions=el('div','','actions');
  if(tab==='listings'){
   const img=el('img');img.src='/api/admin/photo?id='+r.id;img.alt='Photo du lot';
@@ -110,3 +141,4 @@ $('#close').onclick=()=>dialog.close();
 dialog.onclose=()=>detail.replaceChildren();
 window.addEventListener('pageshow',()=>load());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+setInterval(()=>{if(data&&!document.hidden&&!dialog.open&&tab==='home'&&!$('#dashboard').contains(document.activeElement))load()},30000);

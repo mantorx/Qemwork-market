@@ -337,5 +337,10 @@ for(const b of document.querySelectorAll('[data-action]'))b.onclick=()=>{
  else modal('Chargement','Le catalogue n’est pas encore disponible.');
 };
 if(location.search==='?auth=failed')modal('Connexion Google impossible','Réessayez ou utilisez votre adresse e-mail et votre mot de passe.');
-load();
+load().then(()=>{
+ if(location.search!=='?connexion=admin'||!ready)return;
+ history.replaceState(null,'','/');
+ if(account.admin)location.replace('/admin');
+ else auth(false,()=>{if(account.admin)location.replace('/admin');else modal('Accès réservé','Ce compte ne dispose pas du rôle administrateur.')});
+});
 setInterval(()=>{if(!document.hidden)load()},15000);
