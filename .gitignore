@@ -1,5 +1,6 @@
 .tools/
 .env
+.env.*.private
 .env.*
 !.env.example
 node_modules/
