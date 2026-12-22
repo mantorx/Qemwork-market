@@ -1,2 +1,2 @@
 # Développement
-Conserver des états visibles pour chargement, absence de résultat et erreur. Vérifier la lisibilité et la navigation au clavier. Tester via le serveur de démo plutôt que via un fichier HTML ouvert directement.
+Conserver des états visibles de chargement, erreur, succès et absence de résultats. Vérifier le clavier, les petits écrans et le bureau via le serveur HTTP. Aucun scénario fictif sur le site public.

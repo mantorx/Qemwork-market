@@ -1,4 +1,2 @@
-# Reprise · back-end
-
-`src/demo.js` est le point d’entrée de la démo. `src/app.js` expose les routes, `src/catalog.js` interroge la vue publique et `db/001_catalog.sql` définit le schéma.
-Commandes : `npm ci`, `npm run demo`, `npm test`. Pour expliquer la séparation des responsabilités, suivre `GET /api/listings` de la route HTTP à la requête SQL.
+# Reprise serveur
+Entrée : src/server.js. Routage et en-têtes : src/app.js. Lecture : src/catalog.js. Authentification, demandes et transactions : src/web.js. Le script src/inbox.js est réservé à un opérateur habilité. Voir [exploitation](../../README.md). Ne jamais exécuter les migrations initiales sur une base peuplée. Tester les intégrations externes avec des comptes autorisés avant ouverture publique.

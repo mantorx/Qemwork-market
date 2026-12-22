@@ -1,2 +1,2 @@
 # Développement
-Utiliser la démo isolée et des données fictives. Exécuter `npm test`. Documenter les changements de contrat HTTP et les migrations.
+Isoler les données de recette. Exécuter npm test et documenter les migrations et changements HTTP. Les scripts avec privilèges administratifs ne doivent jamais être servis au navigateur.

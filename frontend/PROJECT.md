@@ -1,5 +1,2 @@
-# Périmètre · front-end
-
-Afficher le catalogue BTP public : accueil, cartes des lots, catégories, filtre par mode, tri et pagination. Prévoir les états chargement, erreur et aucun résultat. L’interface consomme `GET /api/categories` et `GET /api/listings` ; elle ne se connecte pas à la base de données.
-
-Pas de formulaire d’inscription, de publication, d’enchère ou de paiement dans cette étape.
+# Interface QemWork Market V1
+[Vision et présentation](../PROJECT.md). Rendre compréhensible le parcours BTP : comparer, localiser, proposer un lot, déposer une offre et demander de l’aide. L’interface ne collecte aucun paiement tant que le prestataire n’est pas raccordé. Logo officiel obligatoire.

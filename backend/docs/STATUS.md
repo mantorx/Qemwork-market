@@ -1,5 +1,2 @@
-# État · back-end
-
-- Fait : serveur HTTP, catalogue en lecture seule, filtres validés, tri, pagination et démo PostgreSQL embarquée.
-- Vérifié : six tests automatisés réussis. Aucun déploiement.
-- 22 décembre 2026 : [modèle V1 validé sur PostgreSQL 19.0](VALIDATION_V1.md). La démo reste sur sa base embarquée ; le raccordement de l’API à ce modèle n’a pas été testé.
+# État serveur V1
+PostgreSQL 19.0 : modèle de référence validé séparément, extensions web appliquées à qem_market_web_v1. Huit tests node:test réussis. Recette tests/web.integration.mjs sur une base PostgreSQL éphémère avec rôle restreint : contact, rappel, origine, champs, déchiffrement, inscription, session, révocation, connexion, dépôt, modération, photo, zone, auto-enchère et idempotence réussis. Google et SMTP non vérifiés auprès des fournisseurs. PSP et automatisation de clôture non raccordés.

@@ -1,4 +1,2 @@
-# Reprise · front-end
-
-Point d’entrée : `index.html`. Le rendu et les interactions sont dans `app.js` ; le style est dans `styles.css`.
-Lancer `npm run demo` depuis `backend/` après installation des dépendances. Dans le navigateur, filtrer par « Outillage », puis choisir « Enchère » pour démontrer l’état vide.
+# Reprise interface
+Lire [les consignes racine](../../AGENTS.md). index.html porte les sections, styles.css les adaptations, app.js les appels et les dialogues. Utiliser le serveur sur l’origine configurée. Vérifier la navigation au clavier, le formulaire, le message d’absence de lots et les marqueurs sur données de recette. Ne pas injecter d’annonces fictives sur le site.

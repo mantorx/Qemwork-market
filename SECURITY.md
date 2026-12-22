@@ -1,0 +1,15 @@
+# Dix contrôles de sécurité V1
+Ce document décrit des mesures concrètes, pas une garantie d’inviolabilité ni une certification OWASP.
+
+1. **Entrées** : schémas Zod stricts, types, énumérations, longueurs, plafonds de corps HTTP. L’assistant n’exécute pas de texte libre comme instruction.
+2. **SQL** : valeurs liées par paramètres pg ; tri limité à une liste fermée. Les identifiants de bases de test sont générés par la recette.
+3. **Mots de passe** : 12 à 128 caractères, scrypt asynchrone, sel aléatoire individuel, comparaison à durée constante. Aucune conservation du mot de passe brut.
+4. **Sessions** : jeton aléatoire de 32 octets, empreinte en base, expiration à 12 h, révocation à la déconnexion, cookies HttpOnly, SameSite=Lax et Secure sur HTTPS.
+5. **Origine** : contrôle strict de l’origine des POST JSON ; état OAuth aléatoire de cinq minutes, validation du jeton Google et de l’adresse vérifiée. Aucune fusion automatique par adresse.
+6. **Autorisations** : identité tirée de la session et statut actif. Rôle PostgreSQL non administrateur ; approbation séparée, auto-enchère interdite par SQL.
+7. **Abus** : quotas en mémoire par adresse réseau, opération et empreinte e-mail. Pour plusieurs instances, prévoir un limiteur partagé et une configuration explicite du proxy.
+8. **Navigateur** : rendu textuel, CSP, interdiction d’encadrement, nosniff, réponses non mises en cache. Cartographie externe limitée au fond OpenStreetMap ; ses serveurs voient les requêtes de tuiles.
+9. **Données** : AES-256-GCM pour coordonnées et demandes, recherche par HMAC, clé hors base. Carte arrondie à deux décimales. Ne pas publier de coordonnées précises dans la description.
+10. **Images et exploitation** : plafond de pixels et d’octets, formats limités, réencodage WebP, revue humaine, erreurs génériques et tests isolés.
+
+Avant ouverture publique : rotation des secrets partagés, coffre de clés et sauvegardes protégées, HTTPS, validation d’adresse locale et récupération de compte, politique de conservation et suppression des demandes, supervision des quotas, revue des droits et audit indépendant. Ne pas partager les écrans de support. Le serveur de paiement devra vérifier les notifications signées du prestataire avant tout déblocage.
