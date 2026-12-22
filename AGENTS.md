@@ -36,3 +36,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 10. Diagnostiquer la console vide et afficher les dossiers réels, les actions disponibles et les décisions récentes dès la connexion.
 
 11. Documenter les lignes importantes de la V1 pour la soutenance : HTML, styles, scripts, API, modèle relationnel et dix risques OWASP. Relancer puis vérifier le site.
+
+12. Remplacer le libellé du bouton par « Une question ? », puis poursuivre Google, la confirmation par courriel, la récupération du compte et les alertes d’enchères.

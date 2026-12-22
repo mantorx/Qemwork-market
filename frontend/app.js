@@ -478,6 +478,72 @@ function form(fields, label, handler) {
   f.append(...fields, el('button', label, 'primary'));
   return bind(f, () => handler(...fields.map((n) => n.lastChild?.value)));
 }
+// Le code reste dans le formulaire : ni stockage local, ni paramètre dans l’URL.
+function mailCode(address, reset = false, sent = true, after = actions.profile) {
+  const code = field('Code à 8 chiffres');
+  Object.assign(code.lastChild, {
+    inputMode: 'numeric',
+    pattern: '[0-9]{8}',
+    maxLength: 8,
+    autocomplete: 'one-time-code',
+  });
+  const fields = [code];
+  if (reset) {
+    const pw = field('Nouveau mot de passe', 'password');
+    Object.assign(pw.lastChild, {
+      placeholder: '12 à 128 caractères',
+      minLength: 12,
+      maxLength: 128,
+      autocomplete: 'new-password',
+    });
+    fields.push(pw);
+  }
+  modal(
+    reset ? 'Nouveau mot de passe' : 'Confirmer mon adresse',
+    reset
+      ? 'Si un compte avec mot de passe correspond, un code vous sera envoyé. Il reste valable 10 minutes.'
+      : sent
+        ? 'Saisissez le code envoyé par e-mail. Il reste valable 10 minutes.'
+        : 'Pas de code ? Demandez un envoi ci-dessous.',
+    form(fields, reset ? 'Modifier mon mot de passe' : 'Confirmer', async (code, password) => {
+      if (reset) {
+        await post('reset', { email: address, code, password });
+        modal(
+          'Mot de passe modifié',
+          'Vos sessions ont été fermées.',
+          button('Se connecter', () => auth()),
+        );
+      } else {
+        await post('verify', { code });
+        account = await get('session');
+        after();
+      }
+    }),
+    form([], 'Renvoyer le code', async () => {
+      await post(reset ? 'forgot' : 'resend', reset ? { email: address } : {});
+      return reset
+        ? 'Vérifiez votre boîte de réception. Patientez une minute entre deux demandes.'
+        : 'Envoi accepté. Vérifiez votre boîte de réception.';
+    }),
+    button(reset ? 'Retour à la connexion' : 'Plus tard', () => (reset ? auth() : after())),
+  );
+}
+function forgot() {
+  if (!account.mail)
+    return modal(
+      'Mot de passe oublié',
+      'L’envoi de codes par e-mail est momentanément indisponible. Aucun message n’a été envoyé.',
+      button('Retour à la connexion', () => auth()),
+    );
+  modal(
+    'Mot de passe oublié',
+    form([field('Adresse e-mail', 'email')], 'Recevoir un code', async (email) => {
+      await post('forgot', { email });
+      mailCode(email, true);
+    }),
+    button('Retour à la connexion', () => auth()),
+  );
+}
 // OWASP A07 : le mot de passe est transmis à la route choisie, jamais conservé dans les préférences.
 function auth(register = false, after = actions.profile) {
   const pw = field('Mot de passe', 'password');
@@ -493,11 +559,13 @@ function auth(register = false, after = actions.profile) {
     register ? 'Créer mon compte' : 'Se connecter',
     ...(account.google ? [google] : []),
     form(fields, register ? 'Créer mon compte' : 'Connexion', async (email, password) => {
-      await post(register ? 'register' : 'login', { email, password });
+      const result = await post(register ? 'register' : 'login', { email, password });
       account = await get('session');
       $('#account').textContent = 'Mon compte';
+      if (register && account.mail) return mailCode(email, false, result.mailed, after);
       after();
     }),
+    ...(!register ? [button('Mot de passe oublié ?', forgot)] : []),
     button(register ? 'J’ai déjà un compte' : 'Créer mon compte', () => auth(!register, after)),
   );
 }
@@ -821,6 +889,11 @@ const actions = {
     modal(
       'Mon compte',
       account.email,
+      ...(account.verified
+        ? [el('small', 'Adresse confirmée')]
+        : account.mail
+          ? [button('Confirmer mon adresse', () => mailCode(account.email, false, false))]
+          : [el('small', 'Confirmation par e-mail indisponible')]),
       el('small', 'Référence du compte : ' + account.reference),
       ...(account.admin
         ? [button('Administration', () => location.assign('/admin'), 'primary')]

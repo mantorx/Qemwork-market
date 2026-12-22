@@ -17,7 +17,7 @@ Ouvrir http://127.0.0.1:3100/ . Si le serveur est arrêté, lancer `start.cmd` d
 
 ## Installation sur un autre poste
 1. Installer Node.js 24 et PostgreSQL 19. Dans backend : `npm ci`.
-2. Créer une base UTF-8 vide et un rôle de connexion non administrateur nommé qem_web_v1. Définir son secret via la commande interactive de psql. Comme propriétaire, appliquer avec `psql -X -v ON_ERROR_STOP=1 -d NOM_BASE -f CHEMIN`, dans cet ordre : backend/db/v1/001_schema.sql, backend/db/v1/002_workflows.sql, backend/db/003_web.sql, backend/db/004_permissions.sql, backend/db/005_messages.sql, backend/db/006_admin.sql. Ne pas appliquer le catalogue embarqué à cette base.
+2. Créer une base UTF-8 vide et un rôle de connexion non administrateur nommé qem_web_v1. Définir son secret via la commande interactive de psql. Comme propriétaire, appliquer avec `psql -X -v ON_ERROR_STOP=1 -d NOM_BASE -f CHEMIN`, dans cet ordre : backend/db/v1/001_schema.sql, backend/db/v1/002_workflows.sql, backend/db/003_web.sql, backend/db/004_permissions.sql, backend/db/005_messages.sql, backend/db/006_admin.sql, backend/db/007_email.sql. Ne pas appliquer le catalogue embarqué à cette base.
 3. Copier .env.example vers .env à la racine. Renseigner DATABASE_URL pour qem_web_v1 et DATA_KEY (32 octets aléatoires encodés en 64 caractères hexadécimaux, à sauvegarder séparément). Ne pas régénérer cette clé sur une base existante. Configurer APP_ORIGIN et PORT de façon cohérente.
 4. Dans backend : `npm start`. Vérifier /api/health. En production : proxy HTTPS, origine publique exacte et stratégie de limitation adaptée au proxy.
 5. Pour Google, enregistrer APP_ORIGIN/auth/callback comme URI de redirection et renseigner les deux variables GOOGLE. Pour le remerciement, renseigner SMTP_HOST, SMTP_PORT (465 ou 587), SMTP_USER, SMTP_PASS et MAIL_FROM. Tester avec une boîte autorisée. Sans SMTP, la demande reste enregistrée et l’interface indique que le mail n’est pas parti.
@@ -53,3 +53,8 @@ La console permet de suspendre et réactiver les comptes ordinaires, examiner et
 ## Présenter le code
 
 [Parcours de soutenance : du bouton à PostgreSQL](SOUTENANCE.md) · [Risques OWASP et limites](SECURITY.md)
+
+### 23 décembre 2026 — compte et courriels
+GET /api/session ajoute mail (transport configuré, pas forcément disponible) et verified. POST /api/register renvoie mailed ; la session reste utilisable sans confirmation. POST /api/resend {} et /api/verify {code} nécessitent la session. POST /api/forgot {email} répond 202 sans confirmer l’existence du compte ; /api/reset {email,code,password} change le mot de passe, confirme l’adresse et révoque les sessions. Codes à huit chiffres séparés par usage, dix minutes, cinq essais, renvoi après une minute. Les comptes Google seuls utilisent la récupération Google. Une offre nouvelle peut déclencher une alerte au vendeur confirmé après validation, sans reprise automatique en cas de panne.
+
+Configuration privée : compléter les variables Google et Gmail indiquées plus haut dans .env à la racine, puis redémarrer. Ne pas modifier DATA_KEY. Sur une installation déjà migrée jusqu’à 006, appliquer uniquement 007. Recette réelle : connecter un compte Google autorisé, confirmer une adresse de test, vérifier la réception du code de récupération et la fermeture des sessions. Un accord SMTP ne garantit pas la livraison.

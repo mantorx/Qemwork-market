@@ -6,6 +6,7 @@ import nodemailer from 'nodemailer';
 import { OAuth2Client } from 'google-auth-library';
 import {
   randomBytes,
+  randomInt,
   createHash,
   createHmac,
   createCipheriv,
@@ -184,6 +185,41 @@ export function web(pool) {
         socketTimeout: 8000,
         auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
       });
+  // Ne jamais inclure les données de l’acheteur dans une alerte destinée au vendeur.
+  async function deliver(to, subject, text) {
+    try {
+      const result = await smtp.sendMail({
+        from: gmail ? env.GMAIL_USER : env.MAIL_FROM,
+        to,
+        subject,
+        text,
+      });
+      return result.accepted?.length === 1;
+    } catch {
+      console.warn('Courriel transactionnel indisponible.');
+      return false;
+    }
+  }
+  async function issue(id, address, purpose) {
+    const code = String(randomInt(10000000, 100000000));
+    const result = await pool.query(
+      `INSERT INTO market_private.email_codes(user_id,purpose,digest,expires_at)
+      VALUES($1,$2,$3,now()+interval '10 minutes')
+      ON CONFLICT(user_id,purpose) DO UPDATE SET digest=excluded.digest,expires_at=excluded.expires_at,attempts=0
+      WHERE email_codes.expires_at <= now()+interval '9 minutes'`,
+      [id, purpose, lookup([id, purpose, code].join(':'))],
+    );
+    if (!result.rowCount) return false;
+    return deliver(
+      address,
+      purpose === 'reset'
+        ? 'QemWork — Nouveau mot de passe'
+        : 'QemWork — Confirmation de votre adresse',
+      'Votre code QemWork : ' +
+        code +
+        '. Valable 10 minutes. Ne le communiquez à personne. Si vous n’avez pas demandé ce code, ignorez ce message.',
+    );
+  }
   // Créer le compte, ses identifiants et ses coordonnées dans la transaction fournie.
   async function create(db, address, passwordHash, sub, number) {
     const { id } = await one(db, 'INSERT INTO market.users DEFAULT VALUES RETURNING id');
@@ -249,6 +285,9 @@ export function web(pool) {
           cookies.state !== url.searchParams.get('state')
         )
           fail(403, 'Session Google expirée.');
+        // Consommer l’état même en cas de refus chez Google.
+        res.setHeader('Set-Cookie', cookie('state', '', 0));
+        if (!url.searchParams.get('code')) return redirect('/?auth=failed');
         const client = oauth();
         try {
           const { tokens } = await client.getToken(url.searchParams.get('code'));
@@ -260,9 +299,10 @@ export function web(pool) {
           // Le sujet Google identifie le compte ; une adresse similaire ne suffit pas pour fusionner les accès.
           const found = await one(
             pool,
-            'SELECT user_id FROM market_private.credentials WHERE google_sub=$1',
+            'SELECT c.user_id,u.status FROM market_private.credentials c JOIN market.users u ON u.id=c.user_id WHERE google_sub=$1',
             [profile.sub],
           );
+          if (found && found.status !== 'ACTIVE') return redirect('/?auth=failed');
           const id =
             found?.user_id ||
             (await transaction(pool, (db) =>
@@ -305,7 +345,7 @@ export function web(pool) {
         cookies.sid &&
         (await one(
           pool,
-          `SELECT u.id,c.email_ciphertext,c.phone_ciphertext,EXISTS(SELECT FROM market.user_roles WHERE user_id=u.id AND role='ADMIN') AS admin FROM market_private.auth_sessions s
+          `SELECT u.id,c.email_verified_at,c.email_ciphertext,c.phone_ciphertext,EXISTS(SELECT FROM market.user_roles WHERE user_id=u.id AND role='ADMIN') AS admin FROM market_private.auth_sessions s
      JOIN market.users u ON s.user_id=u.id JOIN market_private.user_contacts c ON c.user_id=u.id
      WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() AND u.status='ACTIVE'`,
           [digest],
@@ -314,6 +354,8 @@ export function web(pool) {
         return json(200, {
           email: user ? open(user.email_ciphertext) : null,
           google: !!google,
+          mail: !!smtp,
+          verified: !!user?.email_verified_at,
           admin: !!user?.admin,
           reference: user?.id,
         });
@@ -426,6 +468,84 @@ export function web(pool) {
         }
         return json(201, { id, mailed });
       }
+      if (path === '/api/forgot' || path === '/api/resend') {
+        if (!smtp) fail(503, 'Envoi de courriels indisponible.');
+        limit(ip + 'mail', 8);
+        if (path === '/api/resend') {
+          z.strictObject({}).parse(data);
+          if (!user || user.email_verified_at) fail(403, 'Confirmation indisponible.');
+          if (!(await issue(user.id, open(user.email_ciphertext), 'verify')))
+            fail(503, 'Envoi indisponible. Attendez une minute avant de réessayer.');
+        } else {
+          const address = z.strictObject({ email }).parse(data).email;
+          limit('forgot' + lookup(address).toString('hex'), 4);
+          // Même réponse et pas d’attente SMTP permettant de déduire l’existence du compte.
+          const row = await one(
+            pool,
+            `SELECT c.user_id FROM market_private.credentials c
+            JOIN market_private.user_contacts USING(user_id) JOIN market.users u ON u.id=c.user_id
+            WHERE email_lookup_hmac=$1 AND password_hash IS NOT NULL AND u.status='ACTIVE'`,
+            [lookup(address)],
+          );
+          if (row)
+            void issue(row.user_id, address, 'reset').catch(() =>
+              console.warn('Demande de récupération non traitée.'),
+            );
+        }
+        return json(202, { ok: true });
+      }
+      if (path === '/api/verify' || path === '/api/reset') {
+        limit(ip + 'code', 12);
+        const reset = path === '/api/reset',
+          purpose = reset ? 'reset' : 'verify';
+        if (!reset && !user) fail(401, 'Connexion requise.');
+        const code = z.string().regex(/^[0-9]{8}$/);
+        const input = (reset ? credentials.extend({ code }) : z.strictObject({ code })).parse(data);
+        const address = reset ? input.email : open(user.email_ciphertext);
+        const ok = await transaction(pool, async (db) => {
+          // Le verrou empêche deux validations simultanées ; les échecs sont comptés même sans succès.
+          const row = await one(
+            db,
+            `SELECT e.user_id,e.digest FROM market_private.email_codes e
+            JOIN market_private.user_contacts c USING(user_id) JOIN market.users u ON u.id=e.user_id
+            WHERE c.email_lookup_hmac=$1 AND e.purpose=$2 AND e.expires_at>now() AND e.attempts<5
+            AND u.status='ACTIVE' FOR UPDATE OF e`,
+            [lookup(address), purpose],
+          );
+          if (!row || (!reset && row.user_id !== user.id)) return false;
+          const id = row.user_id;
+          if (!timingSafeEqual(row.digest, lookup([id, purpose, input.code].join(':')))) {
+            await db.query(
+              'UPDATE market_private.email_codes SET attempts=attempts+1 WHERE user_id=$1 AND purpose=$2',
+              [id, purpose],
+            );
+            return false;
+          }
+          if (reset) {
+            const salt = random(),
+              encoded = salt + ':' + (await derive(input.password, salt)).toString('hex');
+            await db.query(
+              'UPDATE market_private.credentials SET password_hash=$2 WHERE user_id=$1 AND password_hash IS NOT NULL',
+              [id, encoded],
+            );
+            await db.query(
+              'UPDATE market_private.auth_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',
+              [id],
+            );
+          }
+          await db.query(
+            'UPDATE market_private.user_contacts SET email_verified_at=coalesce(email_verified_at,now()) WHERE user_id=$1',
+            [id],
+          );
+          await db.query('DELETE FROM market_private.email_codes WHERE user_id=$1 AND purpose=$2', [
+            id,
+            purpose,
+          ]);
+          return true;
+        });
+        if (!ok) fail(400, 'Code incorrect ou expiré.');
+        return json(200, { ok: true });
+      }
       if (path === '/api/register' || path === '/api/login') {
         limit(ip + 'auth', 12);
         const register = path.endsWith('register');
@@ -459,7 +579,9 @@ export function web(pool) {
           id = row.user_id;
         }
         await session(id);
-        return json(200, { ok: true });
+        const mailed =
+          register && !!smtp && (await issue(id, address, 'verify').catch(() => false));
+        return json(200, { ok: true, mailed });
       }
       if (!user) fail(401, 'Connectez-vous pour continuer.');
       if (path === '/api/messages') {
@@ -571,7 +693,23 @@ export function web(pool) {
             accepted: z.literal(true),
           })
           .parse(data);
-        await transaction(pool, async (db) => {
+        const recipient = await transaction(pool, async (db) => {
+          // Même ordre de verrouillage que place_bid. Un rejeu ne déclenche pas une seconde alerte.
+          const seller =
+            smtp &&
+            (await one(
+              db,
+              `SELECT c.email_ciphertext FROM market.listings l JOIN market.auctions a ON a.listing_id=l.id
+            JOIN market_private.user_contacts c ON c.user_id=l.seller_id WHERE a.id=$1 AND c.email_verified_at IS NOT NULL FOR UPDATE OF l`,
+              [v.auction],
+            ));
+          const replay =
+            seller &&
+            (await one(
+              db,
+              'SELECT id FROM market.bids WHERE auction_id=$1 AND bidder_id=$2 AND request_key=$3',
+              [v.auction, user.id, v.key],
+            ));
           await db.query(
             'INSERT INTO market.policy_acceptances(user_id,policy_id) SELECT $1,policy_id FROM market.auctions WHERE id=$2 ON CONFLICT DO NOTHING',
             [user.id, v.auction],
@@ -582,7 +720,19 @@ export function web(pool) {
             v.amount,
             v.key,
           ]);
+          return !replay && seller?.email_ciphertext;
         });
+        // Après COMMIT seulement : une panne SMTP ne doit pas annuler une offre acceptée.
+        if (recipient)
+          void Promise.resolve()
+            .then(() =>
+              deliver(
+                open(recipient),
+                'QemWork — Nouvelle offre',
+                'Une nouvelle offre a été enregistrée sur votre enchère. Consultez vos annonces sur QemWork.',
+              ),
+            )
+            .catch(() => console.warn('Alerte non transmise.'));
         return json(201, { ok: true });
       }
       fail(404, 'Route inconnue.');

@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
+import nodemailer from 'nodemailer';
 import pg from 'pg';
 import { createApp } from '../src/app.js';
 import { vault } from '../src/web.js';
@@ -23,6 +24,7 @@ try {
     '004_permissions',
     '005_messages',
     '006_admin',
+    '007_email',
   ])
     await db.query(await readFile(new URL('../db/' + path + '.sql', import.meta.url), 'utf8'));
   pool = new pg.Pool({ database: name, max: 1 });
@@ -31,11 +33,37 @@ try {
   process.env.DATA_KEY = randomBytes(32).toString('hex');
   delete process.env.GMAIL_USER;
   delete process.env.SMTP_HOST;
-  delete process.env.GOOGLE_CLIENT_ID;
+  process.env.GOOGLE_CLIENT_ID = randomUUID();
+  process.env.GOOGLE_CLIENT_SECRET = randomUUID();
+  // Transport capturé en mémoire : aucune livraison extérieure pendant la recette.
+  const mailbox = [];
+  nodemailer.createTransport = () => ({
+    async sendMail(message) {
+      mailbox.push(message);
+      return { accepted: message.subject.includes('Demande reçue') ? [] : [message.to] };
+    },
+  });
+  process.env.GMAIL_USER = 'sender@example.invalid';
+  process.env.GMAIL_APP_PASSWORD = randomUUID();
   server = createApp(pool);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = 'http://127.0.0.1:' + server.address().port;
+  // Ne pas suivre la redirection : tester le protocole local sans contacter Google.
+  const start = await fetch(base + '/auth/google', { redirect: 'manual' });
+  assert.equal(start.status, 303);
+  const target = new URL(start.headers.get('location'));
+  assert.equal(target.hostname, 'accounts.google.com');
+  assert.equal(target.searchParams.get('redirect_uri'), process.env.APP_ORIGIN + '/auth/callback');
+  const headers = { cookie: start.headers.get('set-cookie').split(';')[0] };
+  assert.equal((await fetch(base + '/auth/callback?state=wrong', { headers })).status, 403);
+  const denied = await fetch(
+    base + '/auth/callback?error=access_denied&state=' + target.searchParams.get('state'),
+    { headers, redirect: 'manual' },
+  );
+  assert.equal(denied.headers.get('location'), '/?auth=failed');
+  assert.match(denied.headers.get('set-cookie'), /Max-Age=0/);
+  console.log('OK Google : redirection, état invalide et annulation sans échange externe');
   let cookie = '';
   async function call(path, body, status = 200, origin = process.env.APP_ORIGIN) {
     const res = await fetch(base + '/api/' + path, {
@@ -66,7 +94,12 @@ try {
   console.log('OK contact, rappel, origine, champs, chiffrement');
   const login = { email: 'qa@example.invalid', password: randomBytes(20).toString('hex') };
   await call('admin', undefined, 401);
-  await call('register', login);
+  assert.equal((await call('register', login)).mailed, true);
+  const verification = mailbox.at(-1).text.match(/[0-9]{8}/)[0];
+  await call('verify', { code: '00000000' }, 400);
+  await call('verify', { code: verification });
+  await call('verify', { code: verification }, 400);
+  assert.equal((await call('session')).verified, true);
   await call('admin', undefined, 403);
   await call('admin', { action: 'approve', id: randomUUID() }, 403);
   const sellerId = (await call('session')).reference;
@@ -137,6 +170,8 @@ try {
   await call('bid', offer, 201);
   await call('bid', offer, 201);
   assert.equal((await call('activity')).length, 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(mailbox.filter((m) => m.subject.includes('Nouvelle offre')).length, 1);
   const buyer = cookie;
   const { thread } = await call('messages', { listing: id, body: 'Lot divisible ?' }, 201);
   cookie = seller;
@@ -167,6 +202,20 @@ try {
   await call('admin', { action: 'withdraw', id: ad.id });
   assert.deepEqual(await call('banners'), []);
   assert.equal((await fetch(base + '/api/banner?id=' + ad.id)).status, 404);
+  cookie = sellerSession;
+  await call('forgot', { email: 'unknown@example.invalid' }, 202);
+  await call('forgot', { email: login.email }, 202);
+  await pool.query('SELECT 1');
+  const code = mailbox.at(-1).text.match(/[0-9]{8}/)[0];
+  const changed = { email: login.email, password: randomBytes(20).toString('hex') };
+  await call('reset', { ...changed, code });
+  await call('reset', { ...changed, code }, 400);
+  assert.equal((await call('session')).email, null);
+  await call('login', login, 401);
+  await call('login', changed);
+  console.log(
+    'OK confirmation, récupération, usage unique, sessions et alerte vendeur sans doublon (transport isolé)',
+  );
   console.log('OK publicité : en attente, diffusion, retrait');
   console.log('OK autorisations, approbation, révocation, traitement et audit');
   console.log('OK conversation acheteur/vendeur, tiers exclu');

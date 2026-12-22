@@ -9,3 +9,7 @@ Migration 006 appliquée. Recette isolée : refus 401/403, approbation unique, r
 
 ### 23 décembre 2026 — lecture du code
 Annotations de la V1, sans changement de contrat. PostgreSQL 19 : migrations 001/002, recettes métier et limites, six courses avec blocage vérifié, dictionnaire conforme (362 attributs). Neuf tests Node réussis et intégration web sur base temporaire réussie. Aucun paiement externe, envoi Gmail ou OAuth réel attesté par cette recette.
+
+### 23 décembre 2026 — compte et courriels
+GET /api/session ajoute mail (transport configuré, pas forcément disponible) et verified. POST /api/register renvoie mailed ; la session reste utilisable sans confirmation. POST /api/resend {} et /api/verify {code} nécessitent la session. POST /api/forgot {email} répond 202 sans confirmer l’existence du compte ; /api/reset {email,code,password} change le mot de passe, confirme l’adresse et révoque les sessions. Codes à huit chiffres séparés par usage, dix minutes, cinq essais, renvoi après une minute. Les comptes Google seuls utilisent la récupération Google. Une offre nouvelle peut déclencher une alerte au vendeur confirmé après validation, sans reprise automatique en cas de panne.
+Migration 007 appliquée localement. 9 tests Node réussis et intégration PostgreSQL isolée : redirection Google, refus et état invalide, codes à usage unique, révocation, une seule alerte au rejeu. Transport capturé en mémoire ; ni livraison Gmail ni échange de jeton Google réel vérifiés.
