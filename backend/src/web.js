@@ -1,5 +1,6 @@
 // Frontière métier : lire la session, valider le corps HTTP et appeler les opérations autorisées.
 import { adminRead, decision } from './admin.js';
+import { phoneRoutes, smsProvider } from './phone.js';
 import { uploads, sanitize } from './attachments.js';
 import { z } from 'zod';
 import nodemailer from 'nodemailer';
@@ -154,8 +155,9 @@ async function read(req, max) {
     fail(400, 'JSON invalide.');
   }
 }
-export function web(pool) {
+export function web(pool, provider = smsProvider(env)) {
   const { seal, lookup, open } = vault(env.DATA_KEY);
+  const verifyPhone = phoneRoutes({ provider, pool, limit, fail, lookup, seal, open });
   // Origine de confiance définie par configuration, pas déduite des en-têtes du demandeur.
   const origin = new URL(env.APP_ORIGIN).origin;
   // Activer Google uniquement si les paramètres OAuth sont fournis.
@@ -346,7 +348,7 @@ export function web(pool) {
         cookies.sid &&
         (await one(
           pool,
-          `SELECT u.id,c.email_verified_at,c.email_ciphertext,c.phone_ciphertext,EXISTS(SELECT FROM market.user_roles WHERE user_id=u.id AND role='ADMIN') AS admin FROM market_private.auth_sessions s
+          `SELECT u.id,c.email_verified_at,c.email_ciphertext,c.phone_verified_at,EXISTS(SELECT FROM market.user_roles WHERE user_id=u.id AND role='ADMIN') AS admin FROM market_private.auth_sessions s
      JOIN market.users u ON s.user_id=u.id JOIN market_private.user_contacts c ON c.user_id=u.id
      WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() AND u.status='ACTIVE'`,
           [digest],
@@ -357,9 +359,28 @@ export function web(pool) {
           google: !!google,
           mail: !!smtp,
           verified: !!user?.email_verified_at,
+          phoneVerified: !!user?.phone_verified_at,
+          sms: !!provider,
           admin: !!user?.admin,
           reference: user?.id,
         });
+      // Lecture seule : vérifier le lot à nouveau, sans bloquer le stock ni créer de devis contractuel.
+      if (req.method === 'GET' && path === '/api/direct-summary') {
+        if (!user) fail(401, 'Connexion requise.');
+        const id = z.uuid().parse(url.searchParams.get('id'));
+        const summary = await one(
+          pool,
+          `SELECT l.title,l.quantity,l.unit,l.version,
+          l.direct_price_xaf AS price,(l.direct_price_xaf*500+5000)/10000 AS fee,
+          l.direct_price_xaf+(l.direct_price_xaf*500+5000)/10000 AS total
+          FROM market.public_listings l JOIN market.users u ON u.id=l.seller_id
+          WHERE l.id=$1 AND l.mode='DIRECT' AND u.status='ACTIVE' AND l.seller_id<>$2`,
+          [id, user.id],
+        );
+        if (!summary)
+          fail(409, 'Ce lot n’est plus disponible à l’achat ou vous en êtes le vendeur.');
+        return json(200, summary);
+      }
       // OWASP A01 : le rôle vient de PostgreSQL, jamais du bouton affiché dans le navigateur.
       if (path.startsWith('/api/admin') && !user?.admin)
         return json(user ? 403 : 401, { error: 'Accès réservé à l’administration.' });
@@ -643,6 +664,8 @@ export function web(pool) {
         return json(200, { ok: true, mailed });
       }
       if (!user) fail(401, 'Connectez-vous pour continuer.');
+      if (path === '/api/phone/start' || path === '/api/phone/check')
+        return json(200, await verifyPhone(path, data, user, digest, ip));
       if (path === '/api/messages') {
         const message = z
           .union([

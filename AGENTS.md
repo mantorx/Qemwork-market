@@ -42,3 +42,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 13. Reporter Google et Gmail sans oublier leur reprise ; avancer sur le suivi acheteur et vendeur V1.
 
 14. Poursuivre la gestion vendeur : modification, retrait, disponibilité du lot et historique.
+
+15. Avancer sur le téléphone vendeur et la préparation de la vente directe ; prestataires à confirmer avant activation.

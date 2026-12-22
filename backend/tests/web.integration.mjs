@@ -27,6 +27,7 @@ try {
     '006_admin',
     '007_email',
     '008_seller',
+    '009_phone',
   ])
     await db.query(await readFile(new URL('../db/' + path + '.sql', import.meta.url), 'utf8'));
   pool = new pg.Pool({ database: name, max: 1 });
@@ -47,7 +48,17 @@ try {
   });
   process.env.GMAIL_USER = 'sender@example.invalid';
   process.env.GMAIL_APP_PASSWORD = randomUUID();
-  server = createApp(pool);
+  // Aucun appel externe : le fournisseur de recette ne voit que des données synthétiques.
+  const sid = 'VE' + randomBytes(16).toString('hex');
+  const sms = async (path, fields) =>
+    path === 'Verifications'
+      ? { status: 'pending', to: fields.To, sid }
+      : {
+          status: fields.Code === '123456' ? 'approved' : 'pending',
+          sid: fields.VerificationSid,
+          to: '+237600000003',
+        };
+  server = createApp(pool, { sms });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = 'http://127.0.0.1:' + server.address().port;
@@ -225,14 +236,33 @@ try {
   // Nouvelle fenêtre de quota pour la suite vendeur, sans relever les seuils du serveur.
   mock.timers.enable({ apis: ['Date'], now: Date.now() });
   mock.timers.tick(11 * 60 * 1000);
+  await call('phone/start', { phone: 'invalid' }, 400);
+  await call('phone/start', { phone: '600000003' });
+  cookie = buyer;
+  await call('phone/check', { code: '123456' }, 400);
+  cookie = activeSeller;
+  await call('phone/check', { code: '000000' }, 400);
+  assert.equal((await call('session')).phoneVerified, false);
+  await call('phone/check', { code: '123456' });
+  assert.equal((await call('session')).phoneVerified, true);
+  await call('phone/check', { code: '123456' }, 409);
+  console.log('OK SMS isolé : session, refus, confirmation et rejet du rejeu');
   const direct = await call('publish', { ...lot, mode: 'DIRECT', price: 75000 }, 201);
+  const summaryPath = 'direct-summary?id=' + direct.id;
   assert.equal(
     (await call('portfolio?side=sell')).find((r) => r.id === direct.id).status,
     'REVIEW',
   );
   cookie = adminCookie;
   await call('admin', { action: 'approve', id: direct.id, version: 1 });
+  cookie = activeSeller;
+  await call(summaryPath, undefined, 409);
   cookie = buyer;
+  const summary = await call(summaryPath);
+  assert.equal(Number(summary.total), 78750);
+  assert.equal(Number(summary.fee), 3750);
+  assert.equal(summary.seller_id, undefined);
+  await call('direct-summary?id=' + id, undefined, 409);
   assert.equal(
     Number((await call('locations')).find((r) => r.id === direct.id).estimated_fee),
     3750,
@@ -259,6 +289,8 @@ try {
   await call('manage-listing', edit);
   await call('manage-listing', edit, 409);
   assert.ok(!(await call('locations')).some((r) => r.id === direct.id));
+  cookie = buyer;
+  await call(summaryPath, undefined, 409);
   cookie = adminCookie;
   await call('admin', { action: 'approve', id: direct.id, version: 1 }, 409);
   await call('admin', { action: 'approve', id: direct.id, version: 2 });

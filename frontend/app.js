@@ -610,17 +610,81 @@ function details(l) {
           button('Faire une offre', () => bid(l), 'primary'),
         ]
       : [
-          ...(l.estimated_fee != null
-            ? [
-                'Budget indicatif, frais inclus : ' +
-                  money(Number(l.price_xaf) + Number(l.estimated_fee)) +
-                  '.',
-              ]
-            : []),
+          button('Vérifier le lot et le budget', () => directSummary(l)),
           'Réservation et paiement en ligne indisponibles. Un message ne bloque pas le lot.',
           button('Me renseigner sur ce lot', () => contactLot(l), 'primary'),
         ]),
     follow,
+  );
+}
+async function directSummary(l) {
+  if (!account.email) return auth(false, () => directSummary(l));
+  try {
+    const response = await fetch('/api/direct-summary?id=' + l.id, {
+      signal: AbortSignal.timeout(10000),
+    });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error);
+    modal(
+      'Budget de la vente directe',
+      el('strong', result.title),
+      Number(result.quantity).toLocaleString('fr-FR') + ' ' + result.unit + ' · Lot entier',
+      'Prix à régler au vendeur : ' + money(result.price),
+      'Accès au contact (5 %) : ' + money(result.fee),
+      el('strong', 'Total indicatif : ' + money(result.total)),
+      'Ce lot est publié. Ce calcul ne réserve rien. Le paiement en ligne est indisponible.',
+      button('Écrire au vendeur', () => conversation({ id: l.id, title: result.title }), 'primary'),
+      button('Revenir au catalogue', () => {
+        dialog.close();
+        void load();
+      }),
+    );
+  } catch (error) {
+    modal(
+      'Budget indisponible',
+      error.name === 'Error' ? error.message : 'Impossible de vérifier le lot.',
+      button('Actualiser le catalogue', () => {
+        dialog.close();
+        void load();
+      }),
+    );
+  }
+}
+function sellerPhone() {
+  const back = button('Mon compte', actions.profile);
+  if (!account.sms)
+    return modal(
+      'Téléphone vendeur',
+      'La vérification par SMS n’est pas encore disponible. Aucun numéro n’est demandé.',
+      back,
+    );
+  const phone = field('Mobile camerounais', 'tel');
+  phone.lastChild.placeholder = '+237 6XX XX XX XX';
+  modal(
+    'Téléphone vendeur',
+    'Votre numéro sera transmis à Twilio pour vérifier que vous pouvez recevoir un SMS. Il ne sera pas affiché dans le catalogue.',
+    form([phone], 'Recevoir un code', async (phone) => {
+      await post('phone/start', { phone });
+      const code = field('Code reçu par SMS');
+      Object.assign(code.lastChild, {
+        inputMode: 'numeric',
+        autocomplete: 'one-time-code',
+        pattern: '[0-9]{4,10}',
+        maxLength: 10,
+      });
+      modal(
+        'Confirmer mon téléphone',
+        'Saisissez le code sous 10 minutes. Ne le partagez avec personne.',
+        form([code], 'Confirmer', async (code) => {
+          await post('phone/check', { code });
+          account = await get('session');
+          actions.profile();
+        }),
+        button('Demander un autre code', sellerPhone),
+        back,
+      );
+    }),
+    back,
   );
 }
 function contactLot(l) {
@@ -1107,6 +1171,9 @@ const actions = {
         : []),
       button('Mes achats', () => portfolio('buy')),
       button('Mes ventes', () => portfolio('sell')),
+      account.phoneVerified
+        ? el('small', 'Téléphone vendeur vérifié')
+        : button('Vérifier mon téléphone vendeur', sellerPhone),
       button('Messagerie', inbox),
       button('Activité', actions.activity),
       button('Favoris sur cet appareil', actions.favorites),

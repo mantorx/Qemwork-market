@@ -30,9 +30,9 @@ const assets = new Map([
 ]);
 
 // Même routeur pour la recette du catalogue et le serveur réel ; les écritures sont absentes du mode isolé.
-export function createApp(db, { demo = false, log = console.error } = {}) {
+export function createApp(db, { demo = false, log = console.error, sms } = {}) {
   const data = catalog(db);
-  const service = demo ? null : web(db);
+  const service = demo ? null : web(db, sms);
   return createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
