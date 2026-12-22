@@ -1,0 +1,36 @@
+﻿<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/jpeg" href="/qemwork.jpeg"><title>QemWork Market · Matériaux et équipements BTP</title><link rel="stylesheet" href="/styles.css"><script defer src="/app.js"></script></head>
+<body>
+<header><div class="wrap bar">
+<a class="brand" href="./"><img src="/qemwork.jpeg" width="76" height="76" alt=""><span>QemWork<small>MARKET</small></span></a>
+<div class="search"><i data-icon="search"></i><input id="query" type="search" aria-label="Rechercher" placeholder="Rechercher un lot, un outil…"><label><i data-icon="pin"></i><select id="city" aria-label="Ville"><option value="">Toutes les villes</option></select></label></div>
+<button class="primary publish" data-action="publish"><i data-icon="plus"></i>Publier une annonce</button>
+<button data-action="favorites" aria-label="Favoris"><i data-icon="heart"></i></button><button data-action="activity" aria-label="Activité"><i data-icon="bell"></i></button><button class="avatar" data-action="profile" aria-label="Profil"><i data-icon="user"></i></button>
+</div></header>
+<main class="wrap">
+<section class="hero">
+<svg viewBox="0 0 560 220" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+<defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#7195ad" opacity=".22"/></pattern><pattern id="windows" width="29" height="23" patternUnits="userSpaceOnUse"><path d="M0 0H29V23H0Z" fill="#163451"/><path d="M3 4H26V20H3Z" fill="#345572"/></pattern><pattern id="truss" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 0L18 18M18 0L0 18" stroke="#f8a24a" fill="none"/></pattern></defs>
+<path fill="url(#grid)" d="M0 0H560V220H0Z"/><circle cx="360" cy="147" r="95" fill="#f59a38"/>
+<path fill="#355672" d="M0 220V202H70V166H104V186H141V124H180V197H260V159H306V183H420V94H478V131H512V115H560V220"/>
+<g stroke="#ffac59" stroke-width="2" fill="url(#truss)"><path d="M216 220V54H234V220ZM54 54H327V72H54Z"/><path fill="none" d="M54 54 224 13 324 54M216 54 224 13 234 54M108 72V126L92 143H124L108 126"/></g>
+<path fill="#f28c28" d="M84 142H132V159H84ZM289 72H327V99H289ZM234 72H254V95H234Z"/>
+<path fill="url(#windows)" d="M290 220V134H402V220ZM443 220V70H560V220ZM150 220V175H205V220Z"/>
+<path stroke="#10263f" stroke-width="4" d="M448 70V45M464 70V42M490 70V44M514 70V40M540 70V48M295 134V114M322 134V117M350 134V110M381 134V116"/>
+<path fill="#10263f" d="M0 220 70 198H168V211H250V186H323V202H371V172H432V190H560V220"/>
+</svg>
+<div><span class="kicker">MARCHÉ BTP &nbsp; / &nbsp; CAMEROUN</span>
+<h1>Vos chantiers, <em>à meilleur prix.</em></h1>
+<p>Matériaux et équipements neufs ou d’occasion, en direct ou aux enchères.</p>
+<button data-action="help">Comment ça marche ? <i data-icon="arrow"></i></button></div></section>
+<div class="row heading"><h2>Découvrir</h2><button data-action="subscriptions">Abonnements</button><small id="demo" hidden>Démo</small></div>
+<div class="row filters"><div id="categories"></div><div class="sort"><select id="mode" aria-label="Mode de vente"><option value="">Tous les modes</option><option value="DIRECT">Direct</option><option value="AUCTION">Enchère</option></select><select id="order" aria-label="Trier"><option value="recent">Plus récentes</option><option value="oldest">Plus anciennes</option><option value="low">Prix croissant</option><option value="high">Prix décroissant</option></select></div></div>
+<div id="status" role="status"></div><section id="cards" aria-label="Annonces"></section>
+<div id="pages"></div>
+<footer>QemWork Market · Cameroun <button data-action="help">Aide et sécurité</button></footer>
+</main>
+<nav aria-label="Navigation principale"><button data-action="home"><i data-icon="home"></i>Découvrir</button><button data-action="search"><i data-icon="search"></i>Rechercher</button><button data-action="publish"><i data-icon="plus"></i>Publier</button><button data-action="activity"><i data-icon="bell"></i>Activité</button><button data-action="profile"><i data-icon="user"></i>Profil</button></nav>
+<dialog aria-labelledby="title"><div class="row"><h2 id="title"></h2><button aria-label="Fermer" id="close">×</button></div><div id="body"></div></dialog>
+</body></html>
+

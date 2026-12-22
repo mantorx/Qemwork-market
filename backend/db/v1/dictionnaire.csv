@@ -1,0 +1,363 @@
+﻿Domaine;Table;Entité;Colonne;Type;Nullable (DDL);PK;FK;Définition SQL
+Identité et catalogue;users;Compte utilisateur;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Identité et catalogue;users;Compte utilisateur;locale;text;Non;;;text NOT NULL DEFAULT 'fr' CHECK (locale IN ('fr','en'))
+Identité et catalogue;users;Compte utilisateur;status;text;Non;;;text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','DISABLED','DELETED'))
+Identité et catalogue;users;Compte utilisateur;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Identité et catalogue;user_roles;Rôle du compte;user_id;uuid;Non;Oui;users.id;uuid NOT NULL REFERENCES users(id)
+Identité et catalogue;user_roles;Rôle du compte;role;text;Non;Oui;;text NOT NULL CHECK (role IN ('BUYER','SELLER','MODERATOR','SUPPORT','ADMIN'))
+Identité et catalogue;profiles;Profil public;user_id;uuid;Non;Oui;users.id;uuid PRIMARY KEY REFERENCES users(id)
+Identité et catalogue;profiles;Profil public;display_name;text;Non;;;text NOT NULL
+Identité et catalogue;profiles;Profil public;bio;text;Oui;;;text
+Identité et catalogue;profiles;Profil public;avatar_object_key;text;Oui;;;text
+Identité et catalogue;profiles;Profil public;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;user_id;uuid;Non;Oui;users.id;uuid PRIMARY KEY REFERENCES market.users(id)
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;email_ciphertext;bytea;Oui;;;bytea
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;phone_ciphertext;bytea;Oui;;;bytea
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;email_lookup_hmac;bytea;Oui;;;bytea UNIQUE
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;phone_lookup_hmac;bytea;Oui;;;bytea UNIQUE
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;key_version;text;Non;;;text NOT NULL
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;email_verified_at;timestamptz;Oui;;;timestamptz
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;phone_verified_at;timestamptz;Oui;;;timestamptz
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;whatsapp_opt_in_at;timestamptz;Oui;;;timestamptz
+Identité et catalogue;market_private.user_contacts;Coordonnées privées;whatsapp_opt_out_at;timestamptz;Oui;;;timestamptz
+Identité et catalogue;market_private.auth_sessions;Session authentifiée;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Identité et catalogue;market_private.auth_sessions;Session authentifiée;user_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES market.users(id)
+Identité et catalogue;market_private.auth_sessions;Session authentifiée;token_hash;bytea;Non;;;bytea NOT NULL UNIQUE CHECK (octet_length(token_hash)=32)
+Identité et catalogue;market_private.auth_sessions;Session authentifiée;expires_at;timestamptz;Non;;;timestamptz NOT NULL
+Identité et catalogue;market_private.auth_sessions;Session authentifiée;revoked_at;timestamptz;Oui;;;timestamptz
+Identité et catalogue;market_private.auth_sessions;Session authentifiée;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Identité et catalogue;cities;Ville;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Identité et catalogue;cities;Ville;name;text;Non;;;text NOT NULL
+Identité et catalogue;cities;Ville;country_code;char(2);Non;;;char(2) NOT NULL DEFAULT 'CM'
+Identité et catalogue;categories;Catégorie;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Identité et catalogue;categories;Catégorie;parent_id;uuid;Oui;;categories.id;uuid REFERENCES categories(id)
+Identité et catalogue;categories;Catégorie;slug;text;Non;;;text NOT NULL UNIQUE
+Identité et catalogue;categories;Catégorie;label_fr;text;Non;;;text NOT NULL
+Identité et catalogue;categories;Catégorie;label_en;text;Non;;;text NOT NULL
+Identité et catalogue;categories;Catégorie;required_attributes;jsonb;Non;;;jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(required_attributes)='array')
+Identité et catalogue;categories;Catégorie;active;boolean;Non;;;boolean NOT NULL DEFAULT true
+Identité et catalogue;listings;Annonce (lot unique);id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Identité et catalogue;listings;Annonce (lot unique);seller_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES users(id)
+Identité et catalogue;listings;Annonce (lot unique);category_id;uuid;Non;;categories.id;uuid NOT NULL REFERENCES categories(id)
+Identité et catalogue;listings;Annonce (lot unique);city_id;uuid;Non;;cities.id;uuid NOT NULL REFERENCES cities(id)
+Identité et catalogue;listings;Annonce (lot unique);title;text;Non;;;text NOT NULL
+Identité et catalogue;listings;Annonce (lot unique);description;text;Non;;;text NOT NULL DEFAULT ''
+Identité et catalogue;listings;Annonce (lot unique);condition;text;Non;;;text NOT NULL CHECK (condition IN ('NEW','USED'))
+Identité et catalogue;listings;Annonce (lot unique);defects;text;Oui;;;text
+Identité et catalogue;listings;Annonce (lot unique);brand;text;Oui;;;text
+Identité et catalogue;listings;Annonce (lot unique);product_reference;text;Oui;;;text
+Identité et catalogue;listings;Annonce (lot unique);attributes;jsonb;Non;;;jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(attributes)='object')
+Identité et catalogue;listings;Annonce (lot unique);quantity;numeric(18,3);Non;;;numeric(18,3) NOT NULL CHECK (quantity>0)
+Identité et catalogue;listings;Annonce (lot unique);unit;text;Non;;;text NOT NULL
+Identité et catalogue;listings;Annonce (lot unique);mode;listing_mode;Non;;;listing_mode NOT NULL
+Identité et catalogue;listings;Annonce (lot unique);direct_price_xaf;xaf;Oui;;;xaf
+Identité et catalogue;listings;Annonce (lot unique);status;listing_state;Non;;;listing_state NOT NULL DEFAULT 'DRAFT'
+Identité et catalogue;listings;Annonce (lot unique);version;integer;Non;;;integer NOT NULL DEFAULT 1 CHECK(version>0)
+Identité et catalogue;listings;Annonce (lot unique);photo_exception_reason;text;Oui;;;text
+Identité et catalogue;listings;Annonce (lot unique);published_at;timestamptz;Oui;;;timestamptz
+Identité et catalogue;listings;Annonce (lot unique);updated_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Identité et catalogue;listings;Annonce (lot unique);created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;listing_media;Média annonce;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Vidéo et découverte;listing_media;Média annonce;listing_id;uuid;Non;;listings.id;uuid NOT NULL REFERENCES listings(id)
+Vidéo et découverte;listing_media;Média annonce;kind;text;Non;;;text NOT NULL CHECK(kind IN ('VIDEO','PHOTO'))
+Vidéo et découverte;listing_media;Média annonce;object_key;text;Non;;;text NOT NULL UNIQUE
+Vidéo et découverte;listing_media;Média annonce;checksum_sha256;bytea;Oui;;;bytea CHECK(octet_length(checksum_sha256)=32)
+Vidéo et découverte;listing_media;Média annonce;mime_type;text;Oui;;;text
+Vidéo et découverte;listing_media;Média annonce;bytes;bigint;Oui;;;bigint CHECK(bytes>0)
+Vidéo et découverte;listing_media;Média annonce;position;integer;Non;;;integer NOT NULL CHECK(position>=0)
+Vidéo et découverte;listing_media;Média annonce;is_primary;boolean;Non;;;boolean NOT NULL DEFAULT false
+Vidéo et découverte;listing_media;Média annonce;processing_status;task_state;Non;;;task_state NOT NULL DEFAULT 'PENDING'
+Vidéo et découverte;listing_media;Média annonce;moderation_status;text;Non;;;text NOT NULL DEFAULT 'PENDING' CHECK(moderation_status IN ('PENDING','APPROVED','REJECTED'))
+Vidéo et découverte;listing_media;Média annonce;visibility;text;Non;;;text NOT NULL DEFAULT 'PRIVATE' CHECK(visibility IN ('PRIVATE','PUBLIC','REVOKED'))
+Vidéo et découverte;listing_media;Média annonce;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;video_variants;Variante vidéo;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Vidéo et découverte;video_variants;Variante vidéo;media_id;uuid;Non;;listing_media.id;uuid NOT NULL REFERENCES listing_media(id)
+Vidéo et découverte;video_variants;Variante vidéo;resolution;integer;Non;;;integer NOT NULL CHECK(resolution IN (240,360,480,720,1080))
+Vidéo et découverte;video_variants;Variante vidéo;bitrate_kbps;integer;Non;;;integer NOT NULL CHECK(bitrate_kbps>0)
+Vidéo et découverte;video_variants;Variante vidéo;manifest_key;text;Non;;;text NOT NULL UNIQUE
+Vidéo et découverte;video_variants;Variante vidéo;poster_key;text;Oui;;;text
+Vidéo et découverte;media_jobs;Tâche média;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Vidéo et découverte;media_jobs;Tâche média;media_id;uuid;Non;;listing_media.id;uuid NOT NULL REFERENCES listing_media(id)
+Vidéo et découverte;media_jobs;Tâche média;job_type;text;Non;;;text NOT NULL
+Vidéo et découverte;media_jobs;Tâche média;status;task_state;Non;;;task_state NOT NULL DEFAULT 'PENDING'
+Vidéo et découverte;media_jobs;Tâche média;attempts;integer;Non;;;integer NOT NULL DEFAULT 0 CHECK(attempts>=0)
+Vidéo et découverte;media_jobs;Tâche média;available_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;media_jobs;Tâche média;dedupe_key;text;Non;;;text NOT NULL UNIQUE
+Vidéo et découverte;media_jobs;Tâche média;safe_error_code;text;Oui;;;text
+Vidéo et découverte;guidance_sessions;Session Product Tour;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Vidéo et découverte;guidance_sessions;Session Product Tour;listing_id;uuid;Non;;listings.id;uuid NOT NULL REFERENCES listings(id)
+Vidéo et découverte;guidance_sessions;Session Product Tour;model_version;text;Oui;;;text
+Vidéo et découverte;guidance_sessions;Session Product Tour;steps;jsonb;Non;;;jsonb NOT NULL DEFAULT '[]'::jsonb
+Vidéo et découverte;guidance_sessions;Session Product Tour;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;ai_outputs;Résultat IA à valider;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Vidéo et découverte;ai_outputs;Résultat IA à valider;session_id;uuid;Non;;guidance_sessions.id;uuid NOT NULL REFERENCES guidance_sessions(id)
+Vidéo et découverte;ai_outputs;Résultat IA à valider;media_id;uuid;Oui;;listing_media.id;uuid REFERENCES listing_media(id)
+Vidéo et découverte;ai_outputs;Résultat IA à valider;kind;text;Non;;;text NOT NULL CHECK(kind IN ('CAPTURE_QUALITY','DESCRIPTION','MODERATION'))
+Vidéo et découverte;ai_outputs;Résultat IA à valider;model_version;text;Non;;;text NOT NULL
+Vidéo et découverte;ai_outputs;Résultat IA à valider;output;jsonb;Non;;;jsonb NOT NULL
+Vidéo et découverte;ai_outputs;Résultat IA à valider;confidence;numeric(5,4);Oui;;;numeric(5,4) CHECK(confidence BETWEEN 0 AND 1)
+Vidéo et découverte;ai_outputs;Résultat IA à valider;reviewed_by;uuid;Oui;;users.id;uuid REFERENCES users(id)
+Vidéo et découverte;ai_outputs;Résultat IA à valider;reviewed_at;timestamptz;Oui;;;timestamptz
+Vidéo et découverte;ai_outputs;Résultat IA à valider;decision;text;Non;;;text NOT NULL DEFAULT 'PENDING' CHECK(decision IN ('PENDING','ACCEPTED','CORRECTED','REJECTED'))
+Vidéo et découverte;ai_outputs;Résultat IA à valider;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;follows;Abonnement;follower_id;uuid;Non;Oui;users.id;uuid NOT NULL REFERENCES users(id)
+Vidéo et découverte;follows;Abonnement;followed_id;uuid;Non;Oui;users.id;uuid NOT NULL REFERENCES users(id)
+Vidéo et découverte;follows;Abonnement;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;likes;Mention J’aime;user_id;uuid;Non;Oui;users.id;uuid NOT NULL REFERENCES users(id)
+Vidéo et découverte;likes;Mention J’aime;listing_id;uuid;Non;Oui;listings.id;uuid NOT NULL REFERENCES listings(id)
+Vidéo et découverte;likes;Mention J’aime;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;saves;Favori;user_id;uuid;Non;Oui;users.id;uuid NOT NULL REFERENCES users(id)
+Vidéo et découverte;saves;Favori;listing_id;uuid;Non;Oui;listings.id;uuid NOT NULL REFERENCES listings(id)
+Vidéo et découverte;saves;Favori;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;comments;Commentaire;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Vidéo et découverte;comments;Commentaire;author_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES users(id)
+Vidéo et découverte;comments;Commentaire;listing_id;uuid;Non;;listings.id;uuid NOT NULL REFERENCES listings(id)
+Vidéo et découverte;comments;Commentaire;body;text;Non;;;text NOT NULL
+Vidéo et découverte;comments;Commentaire;status;text;Non;;;text NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','VISIBLE','HIDDEN','DELETED'))
+Vidéo et découverte;comments;Commentaire;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;feed_sessions;Session de découverte;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Vidéo et découverte;feed_sessions;Session de découverte;pseudonymous_subject;uuid;Oui;;;uuid
+Vidéo et découverte;feed_sessions;Session de découverte;feed_kind;text;Non;;;text NOT NULL CHECK(feed_kind IN ('DISCOVER','FOLLOWING','SEARCH'))
+Vidéo et découverte;feed_sessions;Session de découverte;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;feed_sessions;Session de découverte;expires_at;timestamptz;Non;;;timestamptz NOT NULL
+Vidéo et découverte;feed_events;Événement de découverte;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Vidéo et découverte;feed_events;Événement de découverte;session_id;uuid;Non;;feed_sessions.id;uuid NOT NULL REFERENCES feed_sessions(id)
+Vidéo et découverte;feed_events;Événement de découverte;listing_id;uuid;Non;;listings.id;uuid NOT NULL REFERENCES listings(id)
+Vidéo et découverte;feed_events;Événement de découverte;sponsorship_id;uuid;Oui;;sponsorships.id;uuid REFERENCES sponsorships(id)
+Vidéo et découverte;feed_events;Événement de découverte;kind;text;Non;;;text NOT NULL CHECK(kind IN ('IMPRESSION','VIEW','PLAY','BUFFER','ERROR','SHARE','CTA'))
+Vidéo et découverte;feed_events;Événement de découverte;occurred_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Vidéo et découverte;feed_events;Événement de découverte;duration_ms;integer;Oui;;;integer CHECK(duration_ms>=0)
+Vidéo et découverte;feed_events;Événement de découverte;bytes_sent;bigint;Oui;;;bigint CHECK(bytes_sent>=0)
+Vidéo et découverte;feed_events;Événement de découverte;request_key;uuid;Non;;;uuid NOT NULL
+Mise en relation et revenus;policy_versions;Version des règles;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;policy_versions;Version des règles;kind;text;Non;;;text NOT NULL
+Mise en relation et revenus;policy_versions;Version des règles;version;text;Non;;;text NOT NULL
+Mise en relation et revenus;policy_versions;Version des règles;effective_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;policy_versions;Version des règles;content_hash;bytea;Non;;;bytea NOT NULL CHECK(octet_length(content_hash)=32)
+Mise en relation et revenus;policy_acceptances;Acceptation des règles;user_id;uuid;Non;Oui;users.id;uuid NOT NULL REFERENCES users(id)
+Mise en relation et revenus;policy_acceptances;Acceptation des règles;policy_id;uuid;Non;Oui;policy_versions.id;uuid NOT NULL REFERENCES policy_versions(id)
+Mise en relation et revenus;policy_acceptances;Acceptation des règles;accepted_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Mise en relation et revenus;auctions;Session d’enchère;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;auctions;Session d’enchère;listing_id;uuid;Non;;listings.id, listings.id;uuid NOT NULL
+Mise en relation et revenus;auctions;Session d’enchère;seller_id;uuid;Non;;listings.seller_id;uuid NOT NULL
+Mise en relation et revenus;auctions;Session d’enchère;mode;listing_mode;Non;;listings.mode;listing_mode NOT NULL DEFAULT 'AUCTION' CHECK(mode='AUCTION')
+Mise en relation et revenus;auctions;Session d’enchère;status;auction_state;Non;;;auction_state NOT NULL DEFAULT 'SCHEDULED'
+Mise en relation et revenus;auctions;Session d’enchère;starting_price_xaf;xaf;Non;;;xaf NOT NULL CHECK(starting_price_xaf>0)
+Mise en relation et revenus;auctions;Session d’enchère;increment_xaf;xaf;Non;;;xaf NOT NULL CHECK(increment_xaf>0)
+Mise en relation et revenus;auctions;Session d’enchère;starts_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;auctions;Session d’enchère;ends_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;auctions;Session d’enchère;closed_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;auctions;Session d’enchère;policy_id;uuid;Non;;policy_versions.id;uuid NOT NULL REFERENCES policy_versions(id)
+Mise en relation et revenus;auctions;Session d’enchère;previous_auction_id;uuid;Oui;;auctions.id;uuid REFERENCES auctions(id)
+Mise en relation et revenus;bids;Offre acceptée;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;bids;Offre acceptée;auction_id;uuid;Non;;auctions.id;uuid NOT NULL
+Mise en relation et revenus;bids;Offre acceptée;seller_id;uuid;Non;;auctions.seller_id;uuid NOT NULL
+Mise en relation et revenus;bids;Offre acceptée;bidder_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES users(id)
+Mise en relation et revenus;bids;Offre acceptée;amount_xaf;xaf;Non;;;xaf NOT NULL CHECK(amount_xaf>0)
+Mise en relation et revenus;bids;Offre acceptée;accepted_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Mise en relation et revenus;bids;Offre acceptée;request_key;uuid;Non;;;uuid NOT NULL
+Mise en relation et revenus;reservations;Réservation nominative;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;reservations;Réservation nominative;listing_id;uuid;Non;;listings.id, listings.id, auctions.listing_id;uuid NOT NULL
+Mise en relation et revenus;reservations;Réservation nominative;seller_id;uuid;Non;;listings.seller_id;uuid NOT NULL
+Mise en relation et revenus;reservations;Réservation nominative;buyer_id;uuid;Non;;users.id, bids.bidder_id;uuid NOT NULL REFERENCES users(id)
+Mise en relation et revenus;reservations;Réservation nominative;mode;listing_mode;Non;;listings.mode;listing_mode NOT NULL
+Mise en relation et revenus;reservations;Réservation nominative;auction_id;uuid;Oui;;auctions.id, bids.auction_id;uuid
+Mise en relation et revenus;reservations;Réservation nominative;winning_bid_id;uuid;Oui;;bids.id;uuid
+Mise en relation et revenus;reservations;Réservation nominative;base_xaf;xaf;Non;;bids.amount_xaf;xaf NOT NULL CHECK(base_xaf>0)
+Mise en relation et revenus;reservations;Réservation nominative;listing_version;integer;Non;;;integer NOT NULL
+Mise en relation et revenus;reservations;Réservation nominative;state;reservation_state;Non;;;reservation_state NOT NULL DEFAULT 'HELD'
+Mise en relation et revenus;reservations;Réservation nominative;created_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;reservations;Réservation nominative;deadline_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;reservations;Réservation nominative;request_key;uuid;Non;;;uuid NOT NULL
+Mise en relation et revenus;fee_quotes;Devis de frais figé;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;fee_quotes;Devis de frais figé;reservation_id;uuid;Non;;reservations.id;uuid NOT NULL UNIQUE
+Mise en relation et revenus;fee_quotes;Devis de frais figé;base_xaf;xaf;Non;;reservations.base_xaf;xaf NOT NULL
+Mise en relation et revenus;fee_quotes;Devis de frais figé;rate_bps;integer;Non;;;integer NOT NULL DEFAULT 500 CHECK(rate_bps=500)
+Mise en relation et revenus;fee_quotes;Devis de frais figé;fee_xaf;xaf;Oui;;;xaf GENERATED ALWAYS AS ((base_xaf*500+5000)/10000) STORED
+Mise en relation et revenus;fee_quotes;Devis de frais figé;tariff_version;text;Non;;;text NOT NULL DEFAULT 'V1-5PCT'
+Mise en relation et revenus;fee_quotes;Devis de frais figé;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;payer_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES users(id)
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;quote_id;uuid;Oui;;fee_quotes.id;uuid
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;sponsorship_id;uuid;Oui;;sponsorships.id;uuid
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;expected_xaf;xaf;Non;;fee_quotes.fee_xaf, sponsorships.fee_xaf;xaf NOT NULL CHECK(expected_xaf>0)
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;currency;char(3);Non;;;char(3) NOT NULL DEFAULT 'XAF' CHECK(currency='XAF')
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;provider;text;Non;;;text NOT NULL
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;provider_ref;text;Oui;;;text
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;request_key;uuid;Non;;;uuid NOT NULL
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;status;payment_state;Non;;;payment_state NOT NULL DEFAULT 'PENDING'
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;actual_xaf;xaf;Oui;;;xaf
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;actual_currency;char(3);Oui;;;char(3)
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;provider_paid_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;confirmed_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;reconciled_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;reconciliation;text;Oui;;;text CHECK(reconciliation IN ('UNPAID','PAID','UNKNOWN'))
+Mise en relation et revenus;fee_payments;Tentative et règlement des frais;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Mise en relation et revenus;market_private.webhook_events;Événement PSP vérifié;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;market_private.webhook_events;Événement PSP vérifié;provider;text;Non;;;text NOT NULL
+Mise en relation et revenus;market_private.webhook_events;Événement PSP vérifié;provider_event_id;text;Non;;;text NOT NULL
+Mise en relation et revenus;market_private.webhook_events;Événement PSP vérifié;payment_id;uuid;Non;;fee_payments.id;uuid NOT NULL REFERENCES market.fee_payments(id)
+Mise en relation et revenus;market_private.webhook_events;Événement PSP vérifié;payload_hash;bytea;Non;;;bytea NOT NULL CHECK(octet_length(payload_hash)=32)
+Mise en relation et revenus;market_private.webhook_events;Événement PSP vérifié;verified_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;market_private.webhook_events;Événement PSP vérifié;processed_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;market_private.webhook_events;Événement PSP vérifié;result_code;text;Oui;;;text
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;reservation_id;uuid;Non;;reservations.id, fee_quotes.reservation_id;uuid NOT NULL UNIQUE
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;listing_id;uuid;Non;;reservations.listing_id;uuid NOT NULL
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;buyer_id;uuid;Non;;reservations.buyer_id;uuid NOT NULL
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;seller_id;uuid;Non;;reservations.seller_id;uuid NOT NULL
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;quote_id;uuid;Non;;fee_quotes.id, fee_payments.quote_id;uuid NOT NULL
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;payment_id;uuid;Non;;fee_payments.id;uuid NOT NULL UNIQUE
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;granted_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;revoked_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;contact_grants;Droit d’accès au contact;fee_xaf;xaf;Non;;fee_quotes.fee_xaf;xaf NOT NULL
+Mise en relation et revenus;handovers;Déclaration de remise;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;handovers;Déclaration de remise;grant_id;uuid;Non;;contact_grants.id;uuid NOT NULL UNIQUE
+Mise en relation et revenus;handovers;Déclaration de remise;buyer_id;uuid;Non;;contact_grants.buyer_id;uuid NOT NULL
+Mise en relation et revenus;handovers;Déclaration de remise;seller_id;uuid;Non;;contact_grants.seller_id;uuid NOT NULL
+Mise en relation et revenus;handovers;Déclaration de remise;status;text;Non;;;text NOT NULL DEFAULT 'AWAITING' CHECK(status IN ('AWAITING','DECLARED','NOT_CONFIRMED'))
+Mise en relation et revenus;handovers;Déclaration de remise;confirmed_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;market_private.handover_tokens;Jeton QR à usage unique;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;market_private.handover_tokens;Jeton QR à usage unique;handover_id;uuid;Non;;handovers.id;uuid NOT NULL REFERENCES market.handovers(id)
+Mise en relation et revenus;market_private.handover_tokens;Jeton QR à usage unique;token_hash;bytea;Non;;;bytea NOT NULL UNIQUE CHECK(octet_length(token_hash)=32)
+Mise en relation et revenus;market_private.handover_tokens;Jeton QR à usage unique;issued_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;market_private.handover_tokens;Jeton QR à usage unique;expires_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;market_private.handover_tokens;Jeton QR à usage unique;revoked_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;market_private.handover_tokens;Jeton QR à usage unique;consumed_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;declared_costs;Prix et coûts déclarés;handover_id;uuid;Non;Oui;handovers.id;uuid PRIMARY KEY
+Mise en relation et revenus;declared_costs;Prix et coûts déclarés;buyer_id;uuid;Non;;handovers.buyer_id;uuid NOT NULL
+Mise en relation et revenus;declared_costs;Prix et coûts déclarés;external_price_xaf;xaf;Oui;;;xaf
+Mise en relation et revenus;declared_costs;Prix et coûts déclarés;external_costs_xaf;xaf;Oui;;;xaf
+Mise en relation et revenus;declared_costs;Prix et coûts déclarés;costs_complete;boolean;Non;;;boolean NOT NULL DEFAULT false
+Mise en relation et revenus;declared_costs;Prix et coûts déclarés;declared_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;listing_id;uuid;Non;;listings.id;uuid NOT NULL
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;advertiser_id;uuid;Non;;listings.seller_id;uuid NOT NULL
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;status;campaign_state;Non;;;campaign_state NOT NULL DEFAULT 'DRAFT'
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;fee_xaf;xaf;Non;;;xaf NOT NULL CHECK(fee_xaf>0)
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;starts_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;ends_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;targeting;jsonb;Non;;;jsonb NOT NULL DEFAULT '{}'::jsonb
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;approved_by;uuid;Oui;;users.id;uuid REFERENCES users(id)
+Mise en relation et revenus;sponsorships;Campagne sponsorisée;approved_at;timestamptz;Oui;;;timestamptz
+Mise en relation et revenus;sponsored_access;Droit publicitaire payé;sponsorship_id;uuid;Non;Oui;sponsorships.id, fee_payments.sponsorship_id;uuid PRIMARY KEY REFERENCES sponsorships(id)
+Mise en relation et revenus;sponsored_access;Droit publicitaire payé;payment_id;uuid;Non;;fee_payments.id;uuid NOT NULL UNIQUE
+Mise en relation et revenus;sponsored_access;Droit publicitaire payé;granted_at;timestamptz;Non;;;timestamptz NOT NULL
+Mise en relation et revenus;sponsored_access;Droit publicitaire payé;revoked_at;timestamptz;Oui;;;timestamptz
+Intelligence des prix;price_sources;Source de prix;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Intelligence des prix;price_sources;Source de prix;name;text;Non;;;text NOT NULL
+Intelligence des prix;price_sources;Source de prix;source_uri;text;Oui;;;text
+Intelligence des prix;price_sources;Source de prix;reuse_basis;text;Non;;;text NOT NULL
+Intelligence des prix;price_sources;Source de prix;active;boolean;Non;;;boolean NOT NULL DEFAULT true
+Intelligence des prix;price_observations;Observation du prix neuf;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Intelligence des prix;price_observations;Observation du prix neuf;source_id;uuid;Non;;price_sources.id;uuid NOT NULL REFERENCES price_sources(id)
+Intelligence des prix;price_observations;Observation du prix neuf;city_id;uuid;Oui;;cities.id;uuid REFERENCES cities(id)
+Intelligence des prix;price_observations;Observation du prix neuf;category_id;uuid;Non;;categories.id;uuid NOT NULL REFERENCES categories(id)
+Intelligence des prix;price_observations;Observation du prix neuf;brand;text;Oui;;;text
+Intelligence des prix;price_observations;Observation du prix neuf;product_reference;text;Oui;;;text
+Intelligence des prix;price_observations;Observation du prix neuf;comparable_attributes;jsonb;Non;;;jsonb NOT NULL DEFAULT '{}'::jsonb
+Intelligence des prix;price_observations;Observation du prix neuf;quantity;numeric(18,3);Non;;;numeric(18,3) NOT NULL CHECK(quantity>0)
+Intelligence des prix;price_observations;Observation du prix neuf;unit;text;Non;;;text NOT NULL
+Intelligence des prix;price_observations;Observation du prix neuf;amount_xaf;xaf;Non;;;xaf NOT NULL CHECK(amount_xaf>0)
+Intelligence des prix;price_observations;Observation du prix neuf;observed_at;timestamptz;Non;;;timestamptz NOT NULL
+Intelligence des prix;price_observations;Observation du prix neuf;condition;text;Non;;;text NOT NULL DEFAULT 'NEW' CHECK(condition='NEW')
+Intelligence des prix;price_observations;Observation du prix neuf;country_code;char(2);Non;;;char(2) NOT NULL DEFAULT 'CM'
+Intelligence des prix;price_observations;Observation du prix neuf;quality_status;text;Non;;;text NOT NULL CHECK(quality_status IN ('PENDING','ACCEPTED','REJECTED'))
+Intelligence des prix;price_observations;Observation du prix neuf;external_reference;text;Oui;;;text
+Intelligence des prix;price_estimates;Référence estimée/observée;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Intelligence des prix;price_estimates;Référence estimée/observée;listing_id;uuid;Non;;listings.id;uuid NOT NULL REFERENCES listings(id)
+Intelligence des prix;price_estimates;Référence estimée/observée;listing_version;integer;Non;;;integer NOT NULL
+Intelligence des prix;price_estimates;Référence estimée/observée;quantity;numeric(18,3);Non;;;numeric(18,3) NOT NULL CHECK(quantity>0)
+Intelligence des prix;price_estimates;Référence estimée/observée;unit;text;Non;;;text NOT NULL
+Intelligence des prix;price_estimates;Référence estimée/observée;estimate_type;text;Non;;;text NOT NULL CHECK(estimate_type IN ('OBSERVED','ESTIMATED','UNAVAILABLE'))
+Intelligence des prix;price_estimates;Référence estimée/observée;reference_xaf;xaf;Oui;;;xaf
+Intelligence des prix;price_estimates;Référence estimée/observée;low_xaf;xaf;Oui;;;xaf
+Intelligence des prix;price_estimates;Référence estimée/observée;high_xaf;xaf;Oui;;;xaf
+Intelligence des prix;price_estimates;Référence estimée/observée;confidence;numeric(5,4);Oui;;;numeric(5,4) CHECK(confidence BETWEEN 0 AND 1)
+Intelligence des prix;price_estimates;Référence estimée/observée;method;text;Non;;;text NOT NULL
+Intelligence des prix;price_estimates;Référence estimée/observée;model_version;text;Non;;;text NOT NULL
+Intelligence des prix;price_estimates;Référence estimée/observée;sample_size;integer;Non;;;integer NOT NULL CHECK(sample_size>=0)
+Intelligence des prix;price_estimates;Référence estimée/observée;evaluated_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Intelligence des prix;estimate_evidence;Preuve de référence;estimate_id;uuid;Non;Oui;price_estimates.id;uuid NOT NULL REFERENCES price_estimates(id)
+Intelligence des prix;estimate_evidence;Preuve de référence;observation_id;uuid;Non;Oui;price_observations.id;uuid NOT NULL REFERENCES price_observations(id)
+Intelligence des prix;reservation_estimates;Snapshot de référence;reservation_id;uuid;Non;Oui;reservations.id;uuid PRIMARY KEY
+Intelligence des prix;reservation_estimates;Snapshot de référence;listing_id;uuid;Non;;reservations.listing_id, price_estimates.listing_id;uuid NOT NULL
+Intelligence des prix;reservation_estimates;Snapshot de référence;buyer_id;uuid;Non;;reservations.buyer_id;uuid NOT NULL
+Intelligence des prix;reservation_estimates;Snapshot de référence;seller_id;uuid;Non;;reservations.seller_id;uuid NOT NULL
+Intelligence des prix;reservation_estimates;Snapshot de référence;estimate_id;uuid;Non;;price_estimates.id;uuid NOT NULL
+Support, modération et exploitation;reports;Signalement;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Support, modération et exploitation;reports;Signalement;reporter_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES users(id)
+Support, modération et exploitation;reports;Signalement;listing_id;uuid;Oui;;listings.id;uuid REFERENCES listings(id)
+Support, modération et exploitation;reports;Signalement;comment_id;uuid;Oui;;comments.id;uuid REFERENCES comments(id)
+Support, modération et exploitation;reports;Signalement;reported_user_id;uuid;Oui;;users.id;uuid REFERENCES users(id)
+Support, modération et exploitation;reports;Signalement;grant_id;uuid;Oui;;contact_grants.id;uuid REFERENCES contact_grants(id)
+Support, modération et exploitation;reports;Signalement;reason_code;text;Non;;;text NOT NULL
+Support, modération et exploitation;reports;Signalement;private_evidence_ref;text;Oui;;;text
+Support, modération et exploitation;reports;Signalement;status;text;Non;;;text NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','IN_REVIEW','RESOLVED','DISMISSED'))
+Support, modération et exploitation;reports;Signalement;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Support, modération et exploitation;moderation_actions;Décision de modération;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Support, modération et exploitation;moderation_actions;Décision de modération;report_id;uuid;Oui;;reports.id;uuid REFERENCES reports(id)
+Support, modération et exploitation;moderation_actions;Décision de modération;moderator_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES users(id)
+Support, modération et exploitation;moderation_actions;Décision de modération;listing_id;uuid;Oui;;listings.id;uuid REFERENCES listings(id)
+Support, modération et exploitation;moderation_actions;Décision de modération;comment_id;uuid;Oui;;comments.id;uuid REFERENCES comments(id)
+Support, modération et exploitation;moderation_actions;Décision de modération;subject_user_id;uuid;Oui;;users.id;uuid REFERENCES users(id)
+Support, modération et exploitation;moderation_actions;Décision de modération;policy_id;uuid;Oui;;policy_versions.id;uuid REFERENCES policy_versions(id)
+Support, modération et exploitation;moderation_actions;Décision de modération;action;text;Non;;;text NOT NULL
+Support, modération et exploitation;moderation_actions;Décision de modération;reason_code;text;Non;;;text NOT NULL
+Support, modération et exploitation;moderation_actions;Décision de modération;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Support, modération et exploitation;sanctions;Suspension;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Support, modération et exploitation;sanctions;Suspension;user_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES users(id)
+Support, modération et exploitation;sanctions;Suspension;reservation_id;uuid;Oui;;reservations.id;uuid UNIQUE REFERENCES reservations(id)
+Support, modération et exploitation;sanctions;Suspension;moderation_action_id;uuid;Oui;;moderation_actions.id;uuid REFERENCES moderation_actions(id)
+Support, modération et exploitation;sanctions;Suspension;kind;text;Non;;;text NOT NULL CHECK(kind IN ('AUCTION_BLOCK','ACCOUNT_BLOCK'))
+Support, modération et exploitation;sanctions;Suspension;reason_code;text;Non;;;text NOT NULL
+Support, modération et exploitation;sanctions;Suspension;starts_at;timestamptz;Non;;;timestamptz NOT NULL
+Support, modération et exploitation;sanctions;Suspension;ends_at;timestamptz;Non;;;timestamptz NOT NULL
+Support, modération et exploitation;sanctions;Suspension;revoked_at;timestamptz;Oui;;;timestamptz
+Support, modération et exploitation;appeals;Recours;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Support, modération et exploitation;appeals;Recours;appellant_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES users(id)
+Support, modération et exploitation;appeals;Recours;sanction_id;uuid;Oui;;sanctions.id;uuid REFERENCES sanctions(id)
+Support, modération et exploitation;appeals;Recours;moderation_action_id;uuid;Oui;;moderation_actions.id;uuid REFERENCES moderation_actions(id)
+Support, modération et exploitation;appeals;Recours;reason;text;Non;;;text NOT NULL
+Support, modération et exploitation;appeals;Recours;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Support, modération et exploitation;appeals;Recours;status;text;Non;;;text NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','UPHELD','REVERSED','DISMISSED'))
+Support, modération et exploitation;appeals;Recours;reviewed_by;uuid;Oui;;users.id;uuid REFERENCES users(id)
+Support, modération et exploitation;appeals;Recours;reviewed_at;timestamptz;Oui;;;timestamptz
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;payment_id;uuid;Non;;fee_payments.id;uuid NOT NULL UNIQUE REFERENCES fee_payments(id)
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;reason_code;text;Non;;;text NOT NULL
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;status;text;Non;;;text NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','APPROVED','REJECTED','PROCESSING','REFUNDED'))
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;requested_xaf;xaf;Non;;;xaf NOT NULL
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;approved_xaf;xaf;Oui;;;xaf
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;reviewed_by;uuid;Oui;;users.id;uuid REFERENCES users(id)
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;approved_by;uuid;Oui;;users.id;uuid REFERENCES users(id)
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;provider_refund_ref;text;Oui;;;text UNIQUE
+Support, modération et exploitation;refund_cases;Dossier de remboursement des frais;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Support, modération et exploitation;notifications;Notification;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Support, modération et exploitation;notifications;Notification;user_id;uuid;Non;;users.id;uuid NOT NULL REFERENCES users(id)
+Support, modération et exploitation;notifications;Notification;reservation_id;uuid;Oui;;reservations.id;uuid REFERENCES reservations(id)
+Support, modération et exploitation;notifications;Notification;grant_id;uuid;Oui;;contact_grants.id;uuid REFERENCES contact_grants(id)
+Support, modération et exploitation;notifications;Notification;channel;text;Non;;;text NOT NULL CHECK(channel IN ('EMAIL','WHATSAPP','IN_APP'))
+Support, modération et exploitation;notifications;Notification;event_type;text;Non;;;text NOT NULL
+Support, modération et exploitation;notifications;Notification;due_at;timestamptz;Non;;;timestamptz NOT NULL
+Support, modération et exploitation;notifications;Notification;state;task_state;Non;;;task_state NOT NULL DEFAULT 'PENDING'
+Support, modération et exploitation;notifications;Notification;dedupe_key;text;Non;;;text NOT NULL UNIQUE
+Support, modération et exploitation;notifications;Notification;attempts;integer;Non;;;integer NOT NULL DEFAULT 0 CHECK(attempts>=0)
+Support, modération et exploitation;notifications;Notification;delivered_at;timestamptz;Oui;;;timestamptz
+Support, modération et exploitation;outbox;Événement transactionnel;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Support, modération et exploitation;outbox;Événement transactionnel;event_type;text;Non;;;text NOT NULL
+Support, modération et exploitation;outbox;Événement transactionnel;aggregate_id;uuid;Non;;;uuid NOT NULL
+Support, modération et exploitation;outbox;Événement transactionnel;payload;jsonb;Non;;;jsonb NOT NULL DEFAULT '{}'::jsonb
+Support, modération et exploitation;outbox;Événement transactionnel;dedupe_key;text;Non;;;text NOT NULL UNIQUE
+Support, modération et exploitation;outbox;Événement transactionnel;state;task_state;Non;;;task_state NOT NULL DEFAULT 'PENDING'
+Support, modération et exploitation;outbox;Événement transactionnel;available_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Support, modération et exploitation;outbox;Événement transactionnel;attempts;integer;Non;;;integer NOT NULL DEFAULT 0 CHECK(attempts>=0)
+Support, modération et exploitation;outbox;Événement transactionnel;locked_until;timestamptz;Oui;;;timestamptz
+Support, modération et exploitation;outbox;Événement transactionnel;created_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()
+Support, modération et exploitation;market_private.audit_log;Journal d’audit;id;uuid;Non;Oui;;uuid PRIMARY KEY DEFAULT gen_random_uuid()
+Support, modération et exploitation;market_private.audit_log;Journal d’audit;actor_id;uuid;Oui;;users.id;uuid REFERENCES market.users(id)
+Support, modération et exploitation;market_private.audit_log;Journal d’audit;action;text;Non;;;text NOT NULL
+Support, modération et exploitation;market_private.audit_log;Journal d’audit;object_type;text;Non;;;text NOT NULL
+Support, modération et exploitation;market_private.audit_log;Journal d’audit;object_id;uuid;Oui;;;uuid
+Support, modération et exploitation;market_private.audit_log;Journal d’audit;result_code;text;Non;;;text NOT NULL
+Support, modération et exploitation;market_private.audit_log;Journal d’audit;occurred_at;timestamptz;Non;;;timestamptz NOT NULL DEFAULT clock_timestamp()

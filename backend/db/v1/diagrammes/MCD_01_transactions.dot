@@ -1,0 +1,37 @@
+digraph MCD {
+graph [rankdir=TB, bgcolor="#ffffff", pad="0.35", nodesep="0.45", ranksep="0.8", fontsize=24, fontname="DejaVu Sans", labelloc=t, label="V1 • Mise en relation, enchères et revenus"];
+node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=13, margin="0.17,0.13", color="#163653", fontcolor="#163653", fillcolor="#edf4f8"];
+edge [dir=forward, arrowhead=vee, arrowsize=0.55, color="#526779", fontname="DejaVu Sans", fontsize=10, labelfontsize=10, labeldistance=1.5, penwidth=1.4];
+"users" [label="Compte utilisateur", color="#163653"];
+"listings" [label="Annonce (lot unique)", color="#163653"];
+"auctions" [label="Session d’enchère", color="#ae581f"];
+"bids" [label="Offre acceptée", color="#ae581f"];
+"reservations" [label="Réservation nominative", color="#ae581f"];
+"fee_quotes" [label="Devis de frais figé", color="#ae581f"];
+"fee_payments" [label="Tentative et règlement des frais", color="#ae581f"];
+"contact_grants" [label="Droit d’accès au contact", color="#ae581f"];
+"handovers" [label="Déclaration de remise", color="#ae581f"];
+"market_private.handover_tokens" [label="Jeton QR à usage unique", color="#ae581f"];
+"declared_costs" [label="Prix et coûts déclarés", color="#ae581f"];
+"sponsorships" [label="Campagne sponsorisée", color="#ae581f"];
+"sponsored_access" [label="Droit publicitaire payé", color="#ae581f"];
+"users" -> "listings" [label="0,N | publie | 1,1"];
+"users" -> "bids" [label="0,N | enchérit | 1,1"];
+"users" -> "reservations" [label="0,N | réserve | 1,1"];
+"listings" -> "auctions" [label="0,N | sessions | 1,1"];
+"auctions" -> "bids" [label="0,N | reçoit | 1,1"];
+"listings" -> "reservations" [label="0,N | historique | 1,1"];
+"auctions" -> "reservations" [label="0,1 | si gagnant | 0,1"];
+"bids" -> "reservations" [label="0,1 | offre gagnante | 0,1"];
+"reservations" -> "fee_quotes" [label="1,1 | fige 5 % | 1,1"];
+"fee_quotes" -> "fee_payments" [label="0,N | tentatives | 0,1"];
+"fee_payments" -> "contact_grants" [label="0,1 | accorde | 1,1"];
+"reservations" -> "contact_grants" [label="0,1 | attribue | 1,1"];
+"contact_grants" -> "handovers" [label="1,1 | ouvre | 1,1"];
+"handovers" -> "market_private.handover_tokens" [label="0,N | QR successifs | 1,1"];
+"handovers" -> "declared_costs" [label="0,1 | déclarations | 1,1"];
+"listings" -> "sponsorships" [label="0,N | sponsorise | 1,1"];
+"sponsorships" -> "fee_payments" [label="0,N | tentatives | 0,1"];
+"fee_payments" -> "sponsored_access" [label="0,1 | accorde | 1,1"];
+"sponsorships" -> "sponsored_access" [label="0,1 | droit payé | 1,1"];
+}

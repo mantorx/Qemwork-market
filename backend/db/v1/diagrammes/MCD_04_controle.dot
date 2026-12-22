@@ -1,0 +1,37 @@
+digraph MCD {
+graph [rankdir=LR, bgcolor="#ffffff", pad="0.35", nodesep="0.45", ranksep="0.8", fontsize=24, fontname="DejaVu Sans", labelloc=t, label="V1 • Confiance, support et exploitation"];
+node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=13, margin="0.17,0.13", color="#163653", fontcolor="#163653", fillcolor="#edf4f8"];
+edge [dir=forward, arrowhead=vee, arrowsize=0.55, color="#526779", fontname="DejaVu Sans", fontsize=10, labelfontsize=10, labeldistance=1.5, penwidth=1.4];
+"users" [label="Compte utilisateur", color="#163653"];
+"policy_versions" [label="Version des règles", color="#ae581f"];
+"policy_acceptances" [label="Acceptation des règles", color="#ae581f"];
+"reports" [label="Signalement", color="#526779"];
+"moderation_actions" [label="Décision de modération", color="#526779"];
+"sanctions" [label="Suspension", color="#526779"];
+"appeals" [label="Recours", color="#526779"];
+"reservations" [label="Réservation nominative", color="#ae581f"];
+"fee_payments" [label="Tentative et règlement des frais", color="#ae581f"];
+"refund_cases" [label="Dossier de remboursement des frais", color="#526779"];
+"market_private.webhook_events" [label="Événement PSP vérifié", color="#ae581f"];
+"notifications" [label="Notification", color="#526779"];
+"contact_grants" [label="Droit d’accès au contact", color="#ae581f"];
+"outbox" [label="Événement transactionnel", color="#526779"];
+"market_private.audit_log" [label="Journal d’audit", color="#526779"];
+"users" -> "policy_acceptances" [label="0,N | accepte | 1,1"];
+"policy_versions" -> "policy_acceptances" [label="0,N | version | 1,1"];
+"users" -> "reports" [label="0,N | signale | 1,1"];
+"reports" -> "moderation_actions" [label="0,N | décision | 0,1"];
+"users" -> "moderation_actions" [label="0,N | modère | 1,1"];
+"users" -> "sanctions" [label="0,N | concerné | 1,1"];
+"reservations" -> "sanctions" [label="0,1 | impayé | 0,1"];
+"moderation_actions" -> "sanctions" [label="0,N | motif | 0,1"];
+"sanctions" -> "appeals" [label="0,N | recours | 0,1"];
+"moderation_actions" -> "appeals" [label="0,N | recours | 0,1"];
+"users" -> "appeals" [label="0,N | demande | 1,1"];
+"fee_payments" -> "refund_cases" [label="0,1 | réclamation frais | 1,1"];
+"fee_payments" -> "market_private.webhook_events" [label="0,N | événements PSP | 1,1"];
+"users" -> "notifications" [label="0,N | destinataire | 1,1"];
+"reservations" -> "notifications" [label="0,N | rappels | 0,1"];
+"contact_grants" -> "notifications" [label="0,N | remise | 0,1"];
+"users" -> "market_private.audit_log" [label="0,N | acteur | 0,1"];
+}

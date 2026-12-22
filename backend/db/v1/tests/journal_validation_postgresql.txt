@@ -1,0 +1,23 @@
+PostgreSQL 15.20 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+PASS: 001_schema.sql
+PASS: 002_workflows.sql
+NOTICE: OK T03/T04/T11/T12/T20 — direct, 5 %, idempotence, droits, QR et rappel
+NOTICE: OK T06/T07/T08/T10/T18 — enchère, gagnant, seuil, rappels, expiration, sanction, relance
+NOTICE: OK T10 — paiement tardif, remboursement, aucun droit
+NOTICE: OK T14 — sponsorisation payée, accès distinct
+NOTICE: Scénarios SQL directs, enchères, expiration, QR et sponsorisation OK
+PASS: tests/recette.sql
+NOTICE: OK C1/C2 — montant ou devise non conforme : aucun droit, dossier de remboursement
+NOTICE: OK C3/C4/C5/C6 — référence figée, replay PSP, QR révoqué/expiré, réouverture support
+NOTICE: OK C7/C8 — expiration directe sans sanction et clôture sans offre
+NOTICE: OK C9 — preuve tardive de paiement à temps : sanction révoquée, aucun droit restauré
+PASS: tests/cas_limites.sql
+PASS : 46 tables, 87 clés étrangères, aucun privilège PUBLIC sur les schémas/tables/vues/fonctions, 0 utilisateur fictif après les ROLLBACK.
+PASS CONCURRENCE : R1 — deux acheteurs / un lot (blocage constaté par pg_blocking_pids)
+PASS CONCURRENCE : R2 — deux confirmations PSP / un droit (blocage constaté par pg_blocking_pids)
+PASS CONCURRENCE : R3 — deux scans / QR consommé une fois (blocage constaté par pg_blocking_pids)
+PASS CONCURRENCE : R4 — offres simultanées / seuil recalculé (blocage constaté par pg_blocking_pids)
+PASS CONCURRENCE : R5 — paiement à temps traité avant expiration (blocage constaté par pg_blocking_pids)
+PASS CONCURRENCE : R6 — expiration traitée avant preuve PSP (blocage constaté par pg_blocking_pids)
+VALIDATION : migrations, 2 recettes SQL, 6 courses concurrentes réellement bloquées et vérifiées.
+NETTOYAGE : seule la base de test créée par ce script a été supprimée.
