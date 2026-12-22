@@ -1,6 +1,7 @@
 import { z } from 'zod';
 // Seules les décisions énumérées sont acceptées ; aucune commande SQL ne vient du client.
 const command = z.strictObject({
+  version: z.number().int().positive().optional(),
   id: z.uuid(),
   action: z.enum([
     'approve',
@@ -36,7 +37,7 @@ export async function overview(pool, url) {
   // Ne pas joindre les coordonnées et pièces des dossiers à la réponse générale.
   const lists = {
     listings:
-      await rows(`SELECT l.id,l.title,l.status,l.mode,l.condition,l.quantity,l.unit,l.description,w.asking_price,c.name AS city,l.created_at
+      await rows(`SELECT l.id,l.version,l.title,l.status,l.mode,l.condition,l.quantity,l.unit,l.description,w.asking_price,c.name AS city,l.created_at
    FROM market.listings l JOIN market.web_lots w ON l.id=w.listing_id JOIN market.cities c ON c.id=l.city_id
    ORDER BY (l.status='REVIEW') DESC,l.created_at DESC,l.id`),
     accounts:
@@ -56,7 +57,7 @@ export async function overview(pool, url) {
 }
 // L’appelant contrôle le rôle ADMIN et fournit une transaction commune à la décision et à son audit.
 export async function decision(db, user, data, open) {
-  const { id, action } = command.parse(data);
+  const { id, action, version } = command.parse(data);
   let type;
   if (action === 'approve' || action === 'reject') {
     type = 'listing';
@@ -65,9 +66,9 @@ export async function decision(db, user, data, open) {
     const lot = (
       await db.query(
         `UPDATE market.listings SET status=$2::market.listing_state,published_at=CASE WHEN $2::text='PUBLISHED' THEN now() END
-   WHERE id=$1 AND status='REVIEW' AND seller_id<>$3
+   WHERE id=$1 AND status='REVIEW' AND seller_id<>$3 AND version=$4
    AND EXISTS(SELECT FROM market.users u WHERE u.id=seller_id AND u.status='ACTIVE') RETURNING mode`,
-        [id, state, user.id],
+        [id, state, user.id, version],
       )
     ).rows[0];
     if (!lot) conflict();

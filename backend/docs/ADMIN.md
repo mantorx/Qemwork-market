@@ -1,2 +1,3 @@
 # Administration V1
 GET /api/session ajoute admin (booléen) et une référence de compte pour l’utilisateur identifié. GET /api/admin : synthèse et listes paginées (page, 25 éléments par section). GET /api/admin/photo?id=UUID ou /api/admin/request?id=UUID : lecture réservée ADMIN. POST /api/admin : {action,id}, action parmi approve, reject, disable, enable, process, resolve, display et withdraw. Les décisions et leurs cibles sont journalisées sans contenu personnel. GET /api/banners et /api/banner?id=UUID sont publics pour les visuels actifs uniquement. Une mise en avant éditoriale ne confirme aucun paiement.
+Depuis la migration 008, transmettre aussi version pour approve et reject, depuis la ligne consultée. En cas de conflit, relire la fiche.

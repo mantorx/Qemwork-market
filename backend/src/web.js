@@ -420,9 +420,14 @@ export function web(pool) {
               WHERE b.bidder_id=$1 AND $2='buy'
             UNION SELECT listing_id FROM market.reservations WHERE buyer_id=$1 AND $2='buy'
           )
-          SELECT l.id,l.title,l.mode,l.status,l.direct_price_xaf,a.ends_at,a.status AS auction_state,
+          SELECT l.id,l.title,l.mode,l.status,l.direct_price_xaf,l.quantity,l.unit,
+            CASE WHEN l.seller_id=$1 THEN l.version END AS version,
+            CASE WHEN l.seller_id=$1 THEN l.description END AS description,
+            CASE WHEN l.seller_id=$1 THEN w.asking_price END AS asking_price,
+            a.ends_at,a.status AS auction_state,
             b.best,b.mine,t.thread,t.discussions,r.state AS reservation,r.deadline_at,r.fee_xaf
           FROM involved i JOIN market.listings l ON l.id=i.id
+          LEFT JOIN market.web_lots w ON w.listing_id=l.id
           LEFT JOIN LATERAL (
             SELECT id,ends_at,status FROM market.auctions WHERE listing_id=l.id
             ORDER BY starts_at DESC,id LIMIT 1
@@ -446,6 +451,18 @@ export function web(pool) {
         `,
           [user.id, side],
         );
+        return json(200, rows);
+      }
+      if (req.method === 'GET' && path === '/api/listing-history') {
+        if (!user) fail(401, 'Connexion requise.');
+        const id = z.uuid().parse(url.searchParams.get('id'));
+        const { rows } = await pool.query(
+          `SELECT e.version,e.status,e.quantity,e.unit,e.recorded_at
+          FROM market_private.listing_events e JOIN market.listings l ON l.id=e.listing_id
+          WHERE l.id=$1 AND l.seller_id=$2 ORDER BY e.id DESC LIMIT 50`,
+          [id, user.id],
+        );
+        if (!rows.length) fail(404, 'Annonce introuvable.');
         return json(200, rows);
       }
       if (req.method === 'GET' && path === '/api/activity' && user)
@@ -681,6 +698,75 @@ export function web(pool) {
         return json(200, { ok: true });
       }
       // Parcours vendeur : valider, convertir la photo et enregistrer un lot en attente de modération.
+      if (path === '/api/manage-listing') {
+        const base = {
+          id: z.uuid(),
+          version: z.number().int().positive(),
+          status: z.enum(['PUBLISHED', 'REVIEW', 'REJECTED', 'RETIRED']),
+        };
+        const v = z
+          .discriminatedUnion('action', [
+            z.strictObject({ ...base, action: z.literal('retire') }),
+            listing
+              .pick({ title: true, description: true, unit: true, price: true, quantity: true })
+              .extend({
+                ...base,
+                action: z.literal('edit'),
+                quantity: listing.shape.quantity.multipleOf(0.001),
+              }),
+          ])
+          .parse(data);
+        await transaction(pool, async (db) => {
+          // Même verrou que place_bid et reserve_direct. Relire les offres après son acquisition.
+          const lot = await one(
+            db,
+            `SELECT l.status,l.version,l.mode FROM market.listings l
+            JOIN market.web_lots w ON w.listing_id=l.id WHERE l.id=$1 AND l.seller_id=$2 FOR UPDATE OF l`,
+            [v.id, user.id],
+          );
+          if (!lot) fail(404, 'Annonce introuvable.');
+          if (
+            lot.status !== v.status ||
+            lot.version !== v.version ||
+            (lot.status === 'RETIRED' && v.action === 'retire')
+          )
+            fail(409, 'Annonce modifiée ou indisponible. Actualisez vos ventes.');
+          if (lot.mode === 'AUCTION') {
+            if (
+              await one(
+                db,
+                `SELECT 1 FROM market.auctions a JOIN market.bids b ON b.auction_id=a.id
+              WHERE a.listing_id=$1 LIMIT 1`,
+                [v.id],
+              )
+            )
+              fail(409, 'Une offre engage déjà ce lot.');
+            await db.query(
+              "UPDATE market.auctions SET status='CANCELLED' WHERE listing_id=$1 AND status IN ('OPEN','SCHEDULED')",
+              [v.id],
+            );
+          }
+          if (v.action === 'retire') {
+            await db.query(
+              "UPDATE market.listings SET status='RETIRED',version=version+1,updated_at=now() WHERE id=$1",
+              [v.id],
+            );
+          } else {
+            // Le prix de départ d’une enchère vit uniquement dans web_lots.
+            await db.query('UPDATE market.web_lots SET asking_price=$2 WHERE listing_id=$1', [
+              v.id,
+              v.price,
+            ]);
+            await db.query(
+              `UPDATE market.listings SET title=$2,description=$3,quantity=$4,unit=$5,
+              direct_price_xaf=CASE WHEN mode='DIRECT' THEN $6::bigint END,
+              status='REVIEW',published_at=NULL,version=version+1,updated_at=now() WHERE id=$1`,
+              [v.id, v.title, v.description, v.quantity, v.unit, v.price],
+            );
+          }
+        });
+        return json(200, { ok: true });
+      }
       if (path === '/api/publish') {
         limit(ip + 'publish', 8);
         const v = listing.parse(data);

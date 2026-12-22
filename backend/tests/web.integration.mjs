@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import nodemailer from 'nodemailer';
 import pg from 'pg';
 import { createApp } from '../src/app.js';
@@ -25,6 +26,7 @@ try {
     '005_messages',
     '006_admin',
     '007_email',
+    '008_seller',
   ])
     await db.query(await readFile(new URL('../db/' + path + '.sql', import.meta.url), 'utf8'));
   pool = new pg.Pool({ database: name, max: 1 });
@@ -153,8 +155,8 @@ try {
   const adminCookie = cookie;
   assert.equal((await call('admin')).counts.review, '1');
   await call('admin', { action: 'disable', id: adminId }, 409);
-  await call('admin', { action: 'approve', id });
-  await call('admin', { action: 'approve', id }, 409);
+  await call('admin', { action: 'approve', id, version: 1 });
+  await call('admin', { action: 'approve', id, version: 1 }, 409);
   cookie = sellerSession;
   const [item] = await call('locations');
   assert.equal(item.id, id);
@@ -197,6 +199,7 @@ try {
   assert.equal(sale.thread, thread);
   assert.equal(Number(sale.best), offer.amount);
   assert.equal(sale.mine, null);
+  await call('manage-listing', { action: 'retire', id, status: 'PUBLISHED', version: 1 }, 409);
   cookie = adminCookie;
   await call('admin', { action: 'disable', id: sellerId });
   cookie = sellerSession;
@@ -219,13 +222,16 @@ try {
   cookie = sellerSession;
   await call('login', login);
   const activeSeller = cookie;
+  // Nouvelle fenêtre de quota pour la suite vendeur, sans relever les seuils du serveur.
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  mock.timers.tick(11 * 60 * 1000);
   const direct = await call('publish', { ...lot, mode: 'DIRECT', price: 75000 }, 201);
   assert.equal(
     (await call('portfolio?side=sell')).find((r) => r.id === direct.id).status,
     'REVIEW',
   );
   cookie = adminCookie;
-  await call('admin', { action: 'approve', id: direct.id });
+  await call('admin', { action: 'approve', id: direct.id, version: 1 });
   cookie = buyer;
   assert.equal(
     Number((await call('locations')).find((r) => r.id === direct.id).estimated_fee),
@@ -235,6 +241,62 @@ try {
   const entry = (await call('portfolio?side=buy')).find((r) => r.id === direct.id);
   assert.equal(entry.mode, 'DIRECT');
   assert.equal(entry.reservation, null);
+  const edit = {
+    action: 'edit',
+    id: direct.id,
+    title: 'Lot corrigé',
+    description: 'Lot complet',
+    unit: 'sacs',
+    price: 80000,
+    quantity: 12.5,
+    status: 'PUBLISHED',
+    version: 1,
+  };
+  await call('manage-listing', edit, 404);
+  await call('listing-history?id=' + direct.id, undefined, 404);
+  cookie = activeSeller;
+  await call('manage-listing', { ...edit, quantity: 0 }, 400);
+  await call('manage-listing', edit);
+  await call('manage-listing', edit, 409);
+  assert.ok(!(await call('locations')).some((r) => r.id === direct.id));
+  cookie = adminCookie;
+  await call('admin', { action: 'approve', id: direct.id, version: 1 }, 409);
+  await call('admin', { action: 'approve', id: direct.id, version: 2 });
+  cookie = activeSeller;
+  const revised = (await call('portfolio?side=sell')).find((r) => r.id === direct.id);
+  assert.equal(Number(revised.quantity), 12.5);
+  assert.equal(Number(revised.direct_price_xaf), 80000);
+  await call('manage-listing', {
+    action: 'retire',
+    id: direct.id,
+    status: 'PUBLISHED',
+    version: 2,
+  });
+  await call('manage-listing', { ...edit, status: 'RETIRED', version: 3 });
+  const events = await call('listing-history?id=' + direct.id);
+  assert.deepEqual(
+    events.map((e) => e.status),
+    ['REVIEW', 'RETIRED', 'PUBLISHED', 'REVIEW', 'PUBLISHED', 'REVIEW'],
+  );
+  console.log(
+    'OK stock, modération versionnée, retrait, remise en vente, historique privé et enchère protégée',
+  );
+  // Sans offre, retirer l’annonce doit également fermer l’enchère associée.
+  const unsold = await call('publish', lot, 201);
+  cookie = adminCookie;
+  await call('admin', { action: 'approve', id: unsold.id, version: 1 });
+  cookie = activeSeller;
+  await call('manage-listing', {
+    action: 'retire',
+    id: unsold.id,
+    status: 'PUBLISHED',
+    version: 1,
+  });
+  assert.equal(
+    (await db.query('SELECT status FROM market.auctions WHERE listing_id=$1', [unsold.id])).rows[0]
+      .status,
+    'CANCELLED',
+  );
   console.log('OK suivi acheteur et vendeur, tiers exclu, estimation directe sans réservation');
   cookie = activeSeller;
   await call('forgot', { email: 'unknown@example.invalid' }, 202);
@@ -255,6 +317,7 @@ try {
   console.log('OK conversation acheteur/vendeur, tiers exclu');
   console.log('OK publication, modération, carte, photo, auto-enchère refusée, offre idempotente');
 } finally {
+  mock.timers.reset();
   server?.close();
   await pool?.end();
   await db?.end();

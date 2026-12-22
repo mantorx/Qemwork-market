@@ -277,7 +277,7 @@ function actionButton(r, action) {
         async () => {
           confirm.disabled = true;
           try {
-            await api('', { action, id: r.id });
+            await api('', { action, id: r.id, version: r.version });
             dialog.close();
             await load('Action enregistrée.');
           } catch (e) {

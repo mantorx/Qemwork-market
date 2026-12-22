@@ -1,10 +1,10 @@
--- Après vérification humaine. psql -v ON_ERROR_STOP=1 -v lot=UUID -f db/approve.sql
+-- Après vérification humaine. psql -v ON_ERROR_STOP=1 -v lot=UUID -v version=NUMERO -f db/approve.sql
 -- Décider de la publication dans une transaction pour éviter une validation partielle.
 BEGIN;
 SET LOCAL search_path=market,pg_catalog;
 WITH approved AS (
  UPDATE listings SET status='PUBLISHED',published_at=now()
- WHERE id=:'lot' AND status='REVIEW' RETURNING *
+ WHERE id=:'lot' AND version=:'version'::integer AND status='REVIEW' RETURNING *
 )
 INSERT INTO auctions(listing_id,seller_id,status,starting_price_xaf,increment_xaf,starts_at,ends_at,policy_id)
  SELECT l.id,l.seller_id,'OPEN',w.asking_price,5000,now(),now()+interval '7 days',p.id

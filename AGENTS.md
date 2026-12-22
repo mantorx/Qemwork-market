@@ -40,3 +40,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 12. Remplacer le libellé du bouton par « Une question ? », puis poursuivre Google, la confirmation par courriel, la récupération du compte et les alertes d’enchères.
 
 13. Reporter Google et Gmail sans oublier leur reprise ; avancer sur le suivi acheteur et vendeur V1.
+
+14. Poursuivre la gestion vendeur : modification, retrait, disponibilité du lot et historique.

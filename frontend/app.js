@@ -744,6 +744,88 @@ function publish() {
 }
 // La liste des fils vient de la session active, jamais d’un identifiant de compte fourni par le navigateur.
 // Une fiche par lot : les échanges ne constituent ni une réservation ni un paiement.
+function manageListing(r, retire = false) {
+  const back = () => portfolio('sell');
+  const fields = [];
+  if (!retire) {
+    const title = field('Titre', 'text', r.title),
+      description = el('label', 'Description'),
+      area = el('textarea'),
+      quantity = field('Quantité du lot', 'number', r.quantity),
+      unit = field('Unité', 'text', r.unit),
+      price = field(
+        r.mode === 'DIRECT' ? 'Prix du lot (FCFA)' : 'Mise à prix (FCFA)',
+        'number',
+        r.asking_price,
+      );
+    title.lastChild.maxLength = 100;
+    Object.assign(area, { required: true, maxLength: 1200, rows: 4, value: r.description });
+    description.append(area);
+    Object.assign(quantity.lastChild, { min: '0.001', step: '0.001', max: '100000000' });
+    unit.lastChild.maxLength = 24;
+    Object.assign(price.lastChild, { min: '20', max: '1000000000000' });
+    fields.push(title, description, quantity, unit, price);
+  }
+  modal(
+    retire ? 'Retirer cette annonce ?' : 'Modifier mon annonce',
+    r.title,
+    retire
+      ? 'Ce lot ne sera plus disponible. Son historique et les discussions seront conservés.'
+      : 'Le lot entier sera soumis à une nouvelle vérification avant publication. Pour un stock épuisé, retirez l’annonce.',
+    form(
+      fields,
+      retire ? 'Confirmer le retrait' : 'Envoyer en vérification',
+      async (title, description, quantity, unit, price) => {
+        const request = { id: r.id, version: r.version, status: r.status };
+        await post(
+          'manage-listing',
+          retire
+            ? { ...request, action: 'retire' }
+            : {
+                ...request,
+                action: 'edit',
+                title,
+                description,
+                unit,
+                quantity: Number(quantity),
+                price: Number(price),
+              },
+        );
+        modal(
+          retire ? 'Annonce retirée' : 'Annonce en vérification',
+          button('Mes ventes', back, 'primary'),
+        );
+        void load();
+      },
+    ),
+    button('Annuler', back),
+  );
+}
+async function listingHistory(r, labels) {
+  const back = button('Mes ventes', () => portfolio('sell'));
+  try {
+    const events = await get('listing-history?id=' + r.id);
+    modal(
+      'Historique du lot',
+      r.title,
+      ...events.map(
+        (e) =>
+          new Date(e.recorded_at).toLocaleString('fr-FR') +
+          ' · V' +
+          e.version +
+          ' · ' +
+          labels[e.status] +
+          ' · ' +
+          Number(e.quantity).toLocaleString('fr-FR') +
+          ' ' +
+          e.unit,
+      ),
+      back,
+    );
+  } catch {
+    modal('Historique indisponible', 'Actualisez vos ventes.', back);
+  }
+}
 async function portfolio(side) {
   const buying = side === 'buy';
   const title = buying ? 'Mes achats' : 'Mes ventes';
@@ -773,7 +855,29 @@ async function portfolio(side) {
         el('strong', r.title),
       );
       if (direct) card.append(el('span', money(r.direct_price_xaf)));
-      if (r.ends_at) {
+      if (!buying) {
+        card.append(
+          el(
+            'span',
+            'Quantité du lot : ' + Number(r.quantity).toLocaleString('fr-FR') + ' ' + r.unit,
+          ),
+        );
+        if (
+          r.asking_price &&
+          !r.best &&
+          ['REVIEW', 'PUBLISHED', 'REJECTED', 'RETIRED'].includes(r.status)
+        ) {
+          card.append(
+            button(r.status === 'RETIRED' ? 'Remettre en vente' : 'Modifier le lot', () =>
+              manageListing(r),
+            ),
+          );
+          if (r.status !== 'RETIRED')
+            card.append(button('Retirer du marché', () => manageListing(r, true)));
+        } else if (r.best) card.append(el('small', 'Offre reçue : conditions verrouillées.'));
+        card.append(button('Historique du lot', () => listingHistory(r, labels)));
+      }
+      if (r.ends_at && r.auction_state !== 'CANCELLED') {
         const open = r.auction_state === 'OPEN' && Date.parse(r.ends_at) > Date.now();
         card.append(
           el('span', r.best ? 'Meilleure offre : ' + money(r.best) : 'Aucune offre'),
