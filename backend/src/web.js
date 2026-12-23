@@ -839,7 +839,7 @@ export function web(pool, provider = smsProvider(env)) {
               await one(
                 db,
                 `SELECT 1 FROM market.auctions a JOIN market.bids b ON b.auction_id=a.id
-              WHERE a.listing_id=$1 LIMIT 1`,
+              WHERE a.listing_id=$1 AND a.status IN ('OPEN','SCHEDULED','WINNER_RESERVED','FEE_PAID') LIMIT 1`,
                 [v.id],
               )
             )

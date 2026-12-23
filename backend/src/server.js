@@ -1,6 +1,7 @@
 // Point d’entrée de npm start. Le pilote pg relie Node.js à PostgreSQL.
 import pg from 'pg';
 import { createApp } from './app.js';
+import { paymentPolicy } from './payments.js';
 
 // OWASP A02 : lire la configuration privée côté serveur et refuser le démarrage sans base configurée.
 const connectionString = process.env.DATABASE_URL;
@@ -32,8 +33,10 @@ async function closeDue() {
   closing = true;
   try {
     await db.query('SELECT market.close_due_web()');
+    if (!paymentPolicy.enabled && paymentPolicy.reason === 'NO_PROVIDER')
+      await db.query('SELECT market.expire_unpaid_disabled_web()');
   } catch (error) {
-    console.error('Clôture différée', error.code ?? error.name);
+    console.error('Traitement des échéances différé', error.code ?? error.name);
   } finally {
     closing = false;
   }

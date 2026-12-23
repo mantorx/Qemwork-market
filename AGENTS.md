@@ -48,3 +48,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 16. Option 3 : préparer l’architecture des paiements sans choisir de prestataire ni activer les transactions.
 
 17. Ajouter notifications internes, clôture automatique sans paiement, signalements et litiges, statistiques administratives.
+
+18. Gérer les expirations sans sanction en mode sans prestataire et rejouer la recette générale V1 avant déploiement.

@@ -157,7 +157,7 @@ function qematReply(question, previous) {
   )
     return response(
       'auction',
-      'Ouvrez le lot et vérifiez le minimum et la clôture avant de confirmer votre offre. Le gagnant dispose de 48 h pour les frais. Le paiement en ligne n’est pas encore actif.',
+      'Vérifiez le minimum et la clôture avant de confirmer votre offre. La réservation du gagnant dure 48 h. Tant que le paiement est désactivé, elle expire sans frais ni sanction et le lot est remis en vente.',
       'Voir les enchères',
       location.pathname === '/' ? run('auction') : go('/#categories'),
     );

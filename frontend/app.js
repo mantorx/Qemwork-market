@@ -1190,6 +1190,8 @@ async function notifications() {
     LISTING_PUBLISHED: 'Annonce publiée',
     LISTING_REJECTED: 'Annonce refusée',
     AUCTION_WINNER: 'Meilleure offre retenue · paiement inactif',
+    EXPIRED_NO_PENALTY: 'Réservation expirée sans frais ni sanction',
+    LOT_REOPENED: 'Réservation terminée · lot remis en vente',
     AUCTION_CLOSED: 'Enchère clôturée avec offre',
     AUCTION_NOT_WON: 'Enchère non remportée',
     NO_BID: 'Enchère terminée sans offre',
@@ -1208,7 +1210,11 @@ async function notifications() {
           : kind.startsWith('REPORT_')
             ? reports
             : () =>
-                portfolio(['AUCTION_WINNER', 'AUCTION_NOT_WON'].includes(kind) ? 'buy' : 'sell');
+                portfolio(
+                  ['AUCTION_WINNER', 'AUCTION_NOT_WON', 'EXPIRED_NO_PENALTY'].includes(kind)
+                    ? 'buy'
+                    : 'sell',
+                );
       return button(
         (r.read_at ? '' : '● ') +
           (titles[kind] || 'Mise à jour') +

@@ -29,6 +29,7 @@ try {
     '008_seller',
     '009_phone',
     '010_operations',
+    '011_expiry',
   ])
     await db.query(await readFile(new URL('../db/' + path + '.sql', import.meta.url), 'utf8'));
   pool = new pg.Pool({ database: name, max: 1 });
@@ -451,6 +452,65 @@ try {
   );
   assert.equal((await db.query('SELECT count(*)::int AS n FROM market.fee_payments')).rows[0].n, 0);
   console.log('OK clôture rejouable avec et sans offre, aucun paiement ni rappel actif');
+  // Avancer les échéances uniquement dans la base éphémère. Le serveur réel
+  // n'accepte jamais de date ni d'identifiant pour déclencher une expiration.
+  const expire = async () =>
+    (await pool.query('SELECT market.expire_unpaid_disabled_web() AS n')).rows[0].n;
+  assert.equal(await expire(), 0);
+  const due = await db.query(`UPDATE market.reservations SET
+    created_at=now()-interval '49 hours',deadline_at=now()-interval '1 minute'
+    WHERE state='HELD' RETURNING id,mode,listing_id,auction_id`);
+  assert.equal(due.rowCount, 2);
+  const winner = due.rows.find((r) => r.mode === 'AUCTION');
+  // Une tentative en attente interdit la remise en vente, même si le délai est passé.
+  await db.query(
+    `INSERT INTO market.fee_payments(payer_id,quote_id,expected_xaf,provider,request_key)
+    SELECT $1,id,fee_xaf,'isolated-test',$2 FROM market.fee_quotes WHERE reservation_id=$3`,
+    [session.reference, randomUUID(), reservation],
+  );
+  await db.query('BEGIN');
+  try {
+    await db.query('SELECT id FROM market.listings WHERE id=$1 FOR UPDATE', [winner.listing_id]);
+    assert.equal(await expire(), 0);
+  } finally {
+    await db.query('ROLLBACK');
+  }
+  assert.equal(await expire(), 1);
+  assert.equal(await expire(), 0);
+  const reopened = (
+    await db.query(
+      `SELECT a.status,l.status AS lot,r.state,
+      a.ends_at-a.starts_at=old.ends_at-old.starts_at AS duration,
+      a.starting_price_xaf=old.starting_price_xaf AS price
+      FROM market.auctions a JOIN market.auctions old ON old.id=a.previous_auction_id
+      JOIN market.listings l ON l.id=a.listing_id JOIN market.reservations r ON r.auction_id=old.id
+      WHERE old.id=$1`,
+      [winner.auction_id],
+    )
+  ).rows;
+  assert.deepEqual(reopened, [
+    { status: 'OPEN', lot: 'PUBLISHED', state: 'EXPIRED', duration: true, price: true },
+  ]);
+  assert.equal(
+    (await db.query('SELECT state FROM market.reservations WHERE id=$1', [reservation])).rows[0]
+      .state,
+    'HELD',
+  );
+  assert.equal((await db.query('SELECT 1 FROM market.sanctions')).rowCount, 0);
+  assert.equal(
+    (await call('notifications')).filter((n) => n.event_type === 'EXPIRED_NO_PENALTY').length,
+    1,
+  );
+  // Retirer seulement la tentative synthétique pour tester aussi le chemin direct.
+  await db.query("DELETE FROM market.fee_payments WHERE provider='isolated-test'");
+  assert.equal(await expire(), 1);
+  assert.equal(await expire(), 0);
+  assert.ok((await call('locations')).some((l) => l.id === direct.id));
+  assert.equal((await call(urlQuote)).eligible, false);
+  assert.equal((await db.query('SELECT 1 FROM market.sanctions')).rowCount, 0);
+  console.log(
+    'OK expirations directes et enchères sans sanction, verrou, tentative protégée et rejeu',
+  );
   console.log(
     'OK confirmation, récupération, usage unique, sessions et alerte vendeur sans doublon (transport isolé)',
   );
