@@ -249,32 +249,31 @@ async function submitRequest(error) {
 $('#writeTeam').onclick = () => startRequest('Assistance');
 $('#advertise').onclick = () => startRequest('Publicité');
 if (location.pathname === '/') {
-  const photos = [
-    'Engins de terrassement',
-    'Carrelage et sanitaires',
-    'Outillage professionnel',
-    'Profilés en acier',
-    'Professionnels du bâtiment',
-  ].map((alt, i) => {
-    const img = el('img');
-    img.src = '/media/' + (36 + i) + '.webp';
-    img.alt = alt;
-    $('#adPhotos').append(img);
-    return img;
-  });
-  // Remplacer les illustrations uniquement si le serveur renvoie des campagnes en diffusion.
-  get('banners')
-    .then((items) => {
-      if (!items.length) return;
-      const banners = items.map(({ id }) => {
+  const photos = [];
+  // Les campagnes validées restent indépendantes des visuels ajoutés manuellement.
+  Promise.all([galleryItems, get('banners').catch(() => [])])
+    .then(([gallery, campaigns]) => {
+      const items = [
+        ...campaigns.map((c) => ({ ...c, campaign: true })),
+        ...gallery.filter((r) => r.area === 'ad'),
+      ];
+      if (!items.length) {
+        $('#adPhotos').hidden = true;
+        $('.adbar').hidden = true;
+        return;
+      }
+      const banners = items.map(({ id, alt, campaign, illustration }) => {
         const img = el('img');
-        img.src = '/api/banner?id=' + id;
-        img.alt = 'Publicité';
+        img.src = (campaign ? '/api/banner?id=' : '/api/visual?id=') + id;
+        img.alt = alt || 'Publicité';
+        img.dataset.label = illustration
+          ? 'Visuel illustratif · Diffusion sur demande, après validation.'
+          : 'Publicité · ' + img.alt;
         return img;
       });
       photos.splice(0, photos.length, ...banners);
       $('#adPhotos').replaceChildren(...photos);
-      $('.adbar small').textContent = 'Publicité · Visuels des annonceurs';
+      pause.hidden = photos.length === 1;
       currentAd = 0;
       refreshAd();
     })
@@ -283,6 +282,8 @@ if (location.pathname === '/') {
     stopped = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pause = $('#adPause');
   function refreshAd() {
+    if (!photos.length) return;
+    $('.adbar small').textContent = photos[currentAd].dataset.label;
     photos.forEach((img, i) => {
       img.classList.toggle('active', i === currentAd);
       img.setAttribute('aria-hidden', i !== currentAd);
@@ -296,7 +297,7 @@ if (location.pathname === '/') {
   };
   refreshAd();
   setInterval(() => {
-    if (!stopped && !document.hidden) {
+    if (photos.length > 1 && !stopped && !document.hidden) {
       currentAd = (currentAd + 1) % photos.length;
       refreshAd();
     }

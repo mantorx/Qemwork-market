@@ -7,5 +7,11 @@ node_modules/
 *.log
 *.pem
 *.key
+*.pfx
+*.p12
+client_secret*.json
+service-account*.json
+credentials.json
+.npmrc
 coverage/
 .vscode/settings.json

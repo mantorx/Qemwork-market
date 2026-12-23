@@ -275,7 +275,8 @@ let account = {},
 // Leaflet fournit la navigation ; OpenStreetMap fournit le fond, pas les annonces.
 function cityMap(node, name) {
   const m = L.map(node, { scrollWheelZoom: false }).setView(cities[name], 12);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  // Tout chargement automatique passe par le serveur QemWork, y compris les tuiles.
+  L.tileLayer('/api/tiles/{z}/{x}/{y}.png', {
     maxZoom: 18,
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(m);

@@ -1,14 +1,15 @@
 // Carrousel de présentation : distinguer ces illustrations des annonces récupérées par l’API.
-function startPhotos() {
+const galleryItems =
+  location.pathname === '/' ? get('gallery').catch(() => []) : Promise.resolve([]);
+function startPhotos(items) {
   const slides = $('#slides'),
     controls = $('#controls');
-  const captions = [
-    'Ingénieure sur un chantier',
-    'Stock de briques en terre cuite',
-    'Perceuse sur établi',
-    'Professionnels consultant une annonce',
-    'Pelle mécanique au coucher du soleil',
-  ];
+  const captions = items.map((item) => item.alt);
+  if (items.length < 2) controls.hidden = true;
+  if (!items.length) {
+    slides.hidden = true;
+    return;
+  }
   let current = 0,
     paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Le modulo assure le retour à la première ou à la dernière image lors du balayage.
@@ -23,7 +24,7 @@ function startPhotos() {
   const photos = captions.map((alt, i) => {
     const img = el('img');
     img.alt = alt;
-    img.src = '/media/' + (31 + i) + '.webp';
+    img.src = '/api/visual?id=' + items[i].id;
     slides.append(img);
     return img;
   });
@@ -48,6 +49,7 @@ function startPhotos() {
   update();
   controls.append(pause);
   show(0);
+  if (items.length === 1) return;
   let start;
   slides.ontouchstart = (e) => {
     start = e.touches[0].clientX;
@@ -60,7 +62,8 @@ function startPhotos() {
     if (!paused && !document.hidden && !dialog.open && !slides.matches(':hover')) show(current + 1);
   }, 5200);
 }
-if (location.pathname === '/') startPhotos();
+if (location.pathname === '/')
+  galleryItems.then((rows) => startPhotos(rows.filter((r) => r.area === 'hero')));
 
 // Réponses locales : aucune exécution du texte saisi, aucun accès aux conversations privées.
 // Guide déterministe : chaque intention connue conduit à une réponse rédigée ou à une action ciblée.

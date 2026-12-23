@@ -1260,7 +1260,18 @@ dialog .google {
   overflow: hidden;
   touch-action: pan-y;
 }
-/* Même emplacement pour les cinq images : seule la classe visible déclenche le fondu. */
+/* Le retrait du dernier visuel conserve les textes et actions sans cadre vide. */
+#controls[hidden],
+#adPhotos[hidden],
+.adbar[hidden],
+#adPause[hidden] {
+  display: none;
+}
+.hero:has(#slides[hidden]) div {
+  width: 100%;
+  padding: 32px;
+}
+/* Même emplacement pour les images : seule la classe visible déclenche le fondu. */
 #slides img {
   position: absolute;
   width: 100%;
@@ -1294,6 +1305,7 @@ dialog .google {
   font-size: clamp(28px, 2.9vw, 42px);
 }
 #controls {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   margin-left: -8px;
@@ -1486,10 +1498,19 @@ dialog .google {
     transition: none;
   }
 }
-[data-action='activity'] { position:relative; }
+[data-action='activity'] {
+  position: relative;
+}
 .unread:not([hidden]) {
-  position:absolute; top:-4px; right:0; min-width:18px; padding:2px 4px;
-  background:#ad3613; color:white; border-radius:12px; font:700 11px/14px system-ui;
+  position: absolute;
+  top: -4px;
+  right: 0;
+  min-width: 18px;
+  padding: 2px 4px;
+  background: #ad3613;
+  color: white;
+  border-radius: 12px;
+  font: 700 11px/14px system-ui;
 }
 .portfolio-card {
   display: grid;

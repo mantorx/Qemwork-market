@@ -30,6 +30,7 @@ try {
     '009_phone',
     '010_operations',
     '011_expiry',
+    '012_gallery',
   ])
     await db.query(await readFile(new URL('../db/' + path + '.sql', import.meta.url), 'utf8'));
   pool = new pg.Pool({ database: name, max: 1 });
@@ -109,6 +110,7 @@ try {
   console.log('OK contact, rappel, origine, champs, chiffrement');
   const login = { email: 'qa@example.invalid', password: randomBytes(20).toString('hex') };
   await call('admin', undefined, 401);
+  await call('admin/gallery', {}, 401);
   await call('portfolio?side=buy', undefined, 401);
   await call('payments/quote?reservation=' + randomUUID(), undefined, 401);
   await call('payments/attempts', {}, 401);
@@ -119,6 +121,7 @@ try {
   await call('verify', { code: verification }, 400);
   assert.equal((await call('session')).verified, true);
   await call('admin', undefined, 403);
+  await call('admin/gallery', {}, 403);
   await call('admin', { action: 'approve', id: randomUUID() }, 403);
   const sellerId = (await call('session')).reference;
   assert.equal((await call('session')).email, login.email);
@@ -168,6 +171,22 @@ try {
   const adminId = (await call('session')).reference;
   await db.query("INSERT INTO market.user_roles(user_id,role) VALUES($1,'ADMIN')", [adminId]);
   const adminCookie = cookie;
+  // Deux comptes avec le même mot de passe de recette doivent avoir des sels distincts.
+  const hashes = (
+    await db.query(
+      'SELECT password_hash FROM market_private.credentials WHERE user_id=ANY($1::uuid[])',
+      [[sellerId, adminId]],
+    )
+  ).rows;
+  assert.equal(hashes.length, 2);
+  assert.ok(
+    hashes.every(
+      (r) =>
+        /^[a-f0-9]{64}:[a-f0-9]{128}$/.test(r.password_hash) &&
+        !r.password_hash.includes(login.password),
+    ),
+  );
+  assert.ok(hashes[0].password_hash.slice(0, 64) !== hashes[1].password_hash.slice(0, 64));
   assert.equal((await call('admin')).counts.review, '1');
   await call('admin', { action: 'disable', id: adminId }, 409);
   await call('admin', { action: 'approve', id, version: 1 });
@@ -240,6 +259,29 @@ try {
   // Nouvelle fenêtre de quota pour la suite vendeur, sans relever les seuils du serveur.
   mock.timers.enable({ apis: ['Date'], now: Date.now() });
   mock.timers.tick(11 * 60 * 1000);
+  cookie = adminCookie;
+  const add = { action: 'add', area: 'hero', alt: 'Visuel de recette', image: photo };
+  await call('admin/gallery', add, 403, 'https://example.invalid');
+  await call('admin/gallery', { ...add, image: Buffer.from('<svg/>').toString('base64') }, 400);
+  await call('admin/gallery', { ...add, area: 'other' }, 400);
+  for (const area of ['hero', 'ad']) {
+    const originals = (await call('gallery')).filter((r) => r.area === area);
+    assert.equal(originals.length, 5);
+    const { id } = await call('admin/gallery', { ...add, area });
+    const list = await call('gallery');
+    assert.equal(list.filter((r) => r.area === area).length, 6);
+    assert.equal(list.find((r) => r.id === id).photo, undefined);
+    const visual = await fetch(base + '/api/visual?id=' + id);
+    assert.equal(visual.headers.get('content-type'), 'image/webp');
+    assert.equal(Buffer.from(await visual.arrayBuffer()).toString('ascii', 8, 12), 'WEBP');
+    for (const entry of [{ id }, ...originals])
+      await call('admin/gallery', { action: 'remove', id: entry.id });
+    assert.equal((await fetch(base + '/api/visual?id=' + id)).status, 404);
+    assert.equal((await call('gallery')).filter((r) => r.area === area).length, 0);
+  }
+  cookie = activeSeller;
+  mock.timers.tick(11 * 60 * 1000);
+  console.log('OK sels distincts, galerie privée en écriture, ajout et retrait des deux séries');
   const notices = await call('notifications');
   assert.ok(notices.some((n) => n.event_type === 'MESSAGE'));
   assert.equal(notices.filter((n) => n.event_type === 'BID').length, 1);

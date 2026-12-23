@@ -1,5 +1,6 @@
 // Frontière métier : lire la session, valider le corps HTTP et appeler les opérations autorisées.
 import { adminRead, decision } from './admin.js';
+import { gallery, prepareImage, changeGallery } from './gallery.js';
 import { phoneRoutes, smsProvider } from './phone.js';
 import { contactQuote, paymentPolicy, requestPayment } from './payments.js';
 import { uploads, sanitize } from './attachments.js';
@@ -23,8 +24,18 @@ const env = process.env,
   hash = (x) => createHash('sha256').update(x).digest();
 const random = () => randomBytes(32).toString('hex');
 // OWASP A04 : scrypt produit une empreinte lente et salée ; il ne permet pas de déchiffrer le mot de passe.
-const derive = (pw, salt) =>
-  promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 });
+// Borner aussi le nombre de calculs simultanés : les quotas IP ne bornent pas la mémoire globale.
+const scryptAsync = promisify(scrypt);
+let deriving = 0;
+async function derive(pw, salt) {
+  if (deriving >= 4) fail(429, 'Authentification occupée. Réessayez plus tard.');
+  deriving++;
+  try {
+    return await scryptAsync(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 });
+  } finally {
+    deriving--;
+  }
+}
 // Les limites de longueur réduisent les entrées incohérentes, sans remplacer le paramétrage SQL.
 const text = (max) =>
   z
@@ -160,7 +171,15 @@ export function web(pool, provider = smsProvider(env)) {
   const { seal, lookup, open } = vault(env.DATA_KEY);
   const verifyPhone = phoneRoutes({ provider, pool, limit, fail, lookup, seal, open });
   // Origine de confiance définie par configuration, pas déduite des en-têtes du demandeur.
-  const origin = new URL(env.APP_ORIGIN).origin;
+  const configured = new URL(env.APP_ORIGIN);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(configured.hostname);
+  if (
+    configured.username ||
+    configured.password ||
+    !(configured.protocol === 'https:' || (local && configured.protocol === 'http:'))
+  )
+    throw Error('APP_ORIGIN exige HTTPS hors boucle locale.');
+  const origin = configured.origin;
   // Activer Google uniquement si les paramètres OAuth sont fournis.
   const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET;
   const oauth = () =>
@@ -318,6 +337,8 @@ export function web(pool, provider = smsProvider(env)) {
         }
       }
       // La carte ne doit montrer que les lots publics et les enchères actuellement ouvertes.
+      if (req.method === 'GET' && ['/api/gallery', '/api/visual'].includes(path))
+        return await gallery(pool, url, res, json);
       if (req.method === 'GET' && path === '/api/locations') {
         return json(
           200,
@@ -539,8 +560,19 @@ export function web(pool, provider = smsProvider(env)) {
       // Le budget de lecture tient compte des images encodées en base64, plus volumineuses que les octets d’origine.
       const data = await read(
         req,
-        path === '/api/contact' ? 8020000 : path === '/api/publish' && user ? 2800000 : 10000,
+        path === '/api/admin/gallery'
+          ? 4010000
+          : path === '/api/contact'
+            ? 8020000
+            : path === '/api/publish' && user
+              ? 2800000
+              : 10000,
       );
+      if (path === '/api/admin/gallery') {
+        limit('gallery:' + user.id, 30);
+        const input = await prepareImage(data, fail);
+        return json(200, await transaction(pool, (db) => changeGallery(db, user, input, fail)));
+      }
       if (path === '/api/admin')
         return json(200, await transaction(pool, (db) => decision(db, user, data, open)));
       if (path === '/api/contact') {
@@ -876,7 +908,7 @@ export function web(pool, provider = smsProvider(env)) {
         const image = sharp(Buffer.from(v.photo, 'base64'), { limitInputPixels: 24000000 });
         // Vérifier le format décodé et non la seule extension du fichier.
         const meta = await image.metadata().catch(() => null);
-        if (!['jpeg', 'png', 'webp'].includes(meta?.format))
+        if (!['jpeg', 'png', 'webp'].includes(meta?.format) || meta.pages > 1)
           fail(400, 'Image JPG, PNG ou WebP requise.');
         const photo = await image
           .resize({ width: 1400, withoutEnlargement: true })

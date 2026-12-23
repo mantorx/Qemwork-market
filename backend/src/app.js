@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { catalog, parseFilters } from './catalog.js';
 import { web } from './web.js';
+import { tileService } from './tiles.js';
 
 // OWASP A02 : liste fermée des ressources publiques. Une URL ne devient jamais directement un chemin disque.
 const assets = new Map([
@@ -11,6 +12,7 @@ const assets = new Map([
   ['/admin.css', ['admin.css', 'text/css; charset=utf-8']],
   ['/qemat.js', ['qemat.js', 'text/javascript; charset=utf-8']],
   ['/experience.js', ['experience.js', 'text/javascript; charset=utf-8']],
+  // Les illustrations locales sont aussi utilisées dans les articles et services.
   ...Array.from({ length: 41 }, (_, i) => [
     '/media/' + i + '.webp',
     ['media/' + i + '.webp', 'image/webp'],
@@ -33,15 +35,18 @@ const assets = new Map([
 export function createApp(db, { demo = false, log = console.error, sms } = {}) {
   const data = catalog(db);
   const service = demo ? null : web(db, sms);
+  const tiles = tileService();
   return createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
     // OWASP A02 : restreindre les sources de scripts, les images et l’intégration dans un cadre tiers.
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'",
+      "default-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'",
     );
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
     // Un seul format de réponse simplifie le traitement des succès et des erreurs côté client.
     const json = (status, body) => {
@@ -54,6 +59,10 @@ export function createApp(db, { demo = false, log = console.error, sms } = {}) {
       route = new URL(req.url, 'http://localhost');
     } catch {
       return json(400, { error: 'URL invalide.' });
+    }
+    if (route.pathname.startsWith('/api/tiles/')) {
+      if (req.method !== 'GET') return json(405, { error: 'Lecture uniquement.' });
+      return tiles(route, res, json);
     }
     // Déléguer les routes de session et d’écriture avant le bloc réservé aux lectures publiques.
     if (

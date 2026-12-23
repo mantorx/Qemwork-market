@@ -29,9 +29,13 @@ test('la page et ses ressources sont servies par le back-end', async () => {
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), new RegExp(type));
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    const policy = response.headers.get('content-security-policy');
+    assert.ok(policy.includes("connect-src 'self';") && policy.includes("img-src 'self' data:;"));
     assert.ok((await response.text()).length > 100);
   }
   assert.equal((await get('/PROJECT.md')).status, 404);
+  for (const path of ['/.env', '/.git/config', '/backend/src/web.js', '/backend/package-lock.json'])
+    assert.equal((await get(path)).status, 404);
 });
 test('le service SQL et les trois catégories sont disponibles', async () => {
   assert.deepEqual(await (await get('/api/health')).json(), { status: 'ok' });

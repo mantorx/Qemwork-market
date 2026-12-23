@@ -268,6 +268,44 @@ dialog .heading {
   background: #10263f;
   color: white;
 }
+/* Galerie éditoriale : mêmes emplacements en aperçu mobile et bureau. */
+.visual-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+  margin: 16px 0 32px;
+}
+.visual-grid article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: white;
+  border: 1px solid #dfe5eb;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.visual-grid img {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.visual-grid button {
+  margin-top: auto;
+}
+#detail input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #bbcbd9;
+  border-radius: 10px;
+  font: inherit;
+}
+#detail img[hidden] {
+  display: none;
+}
 @media (max-width: 900px) {
   .summary {
     grid-template-columns: 1fr;

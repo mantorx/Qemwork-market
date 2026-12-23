@@ -16,6 +16,7 @@ const tabs = {
   reports: 'Signalements et litiges',
   support: 'Demandes Qemat',
   ads: 'Publicités',
+  gallery: 'Photos de l’accueil',
   history: 'Historique',
 };
 const labels = {
@@ -34,6 +35,8 @@ const labels = {
   RESOLVED: 'Clôturé',
 };
 const verbs = {
+  gallery_add: 'Ajout d’un visuel',
+  gallery_remove: 'Suppression d’un visuel',
   reviewReport: 'Prendre en charge',
   resolveReport: 'Marquer comme résolu',
   dismissReport: 'Classer sans suite',
@@ -167,6 +170,7 @@ function render() {
     }),
   );
   if (tab === 'home') return summary();
+  if (tab === 'gallery') return renderGallery();
   const list = data.lists[tab];
   $('#rows').replaceChildren(...list.slice(0, 25).map((r) => record(r, tab)));
   if (!list.length) $('#rows').append(el('p', empty[tab]));
@@ -405,6 +409,143 @@ async function inspect(r, tab) {
     );
   } catch (e) {
     if (dialog.open) show('Demande indisponible', el('p', e.message));
+  }
+}
+// Le fichier reste en mémoire jusqu’à confirmation. Le serveur décide du type réel.
+function uploadVisual(area) {
+  const file = el('input'),
+    alt = el('input'),
+    preview = el('img'),
+    status = el('p');
+  file.type = 'file';
+  file.accept = 'image/jpeg,image/png,image/webp';
+  file.setAttribute('aria-label', 'Image à publier');
+  alt.placeholder = 'Description accessible du visuel';
+  alt.maxLength = 120;
+  alt.setAttribute('aria-label', alt.placeholder);
+  preview.hidden = true;
+  preview.alt = 'Aperçu avant publication';
+  status.setAttribute('role', 'status');
+  let image;
+  const save = btn(
+    'Publier le visuel',
+    async () => {
+      if (!image || !alt.value.trim()) {
+        status.textContent = 'Choisissez une image et ajoutez sa description.';
+        return;
+      }
+      save.disabled = true;
+      try {
+        await api('/gallery', { action: 'add', area, alt: alt.value.trim(), image });
+        dialog.close();
+        await load('Visuel publié. Actualisez le marché pour le voir.');
+      } catch (e) {
+        status.textContent = e.message;
+        save.disabled = false;
+      }
+    },
+    'primary',
+  );
+  file.onchange = () => {
+    image = null;
+    preview.hidden = true;
+    status.textContent = '';
+    const f = file.files[0];
+    if (!f) return;
+    if (f.size > 3000000 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+      status.textContent = 'JPEG, PNG ou WebP, 3 Mo maximum.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (file.files[0] !== f || !dialog.open) return;
+      image = reader.result.split(',')[1];
+      preview.src = reader.result;
+      preview.hidden = false;
+    };
+    reader.onerror = () => {
+      status.textContent = 'Lecture impossible.';
+    };
+    reader.readAsDataURL(f);
+  };
+  show(
+    area === 'hero' ? 'Ajouter au carrousel' : 'Ajouter à la bannière',
+    el(
+      'p',
+      'Image horizontale · 3 Mo maximum. Vérifiez vos droits de diffusion et l’absence de données privées.',
+    ),
+    file,
+    preview,
+    alt,
+    status,
+    save,
+  );
+}
+async function renderGallery() {
+  const target = $('#rows'),
+    version = requestId;
+  target.replaceChildren(el('p', 'Chargement des visuels…'));
+  try {
+    const res = await fetch('/api/gallery');
+    if (!res.ok) throw Error();
+    const rows = await res.json();
+    if (tab !== 'gallery' || version !== requestId || !data) return;
+    target.replaceChildren();
+    for (const [area, title] of [
+      ['hero', 'Carrousel principal'],
+      ['ad', 'Bannière publicitaire'],
+    ]) {
+      const items = rows.filter((r) => r.area === area);
+      const header = el('div', '', 'heading'),
+        grid = el('div', '', 'visual-grid');
+      header.append(el('h2', title + ' · ' + items.length + '/12'));
+      if (items.length < 12)
+        header.append(btn('+ Ajouter une photo', () => uploadVisual(area), 'primary'));
+      target.append(header, grid);
+      if (!items.length) grid.append(el('p', 'Aucun visuel.'));
+      for (const item of items) {
+        const card = el('article'),
+          img = el('img');
+        img.src = '/api/visual?id=' + item.id;
+        img.alt = item.alt;
+        card.append(
+          img,
+          el('strong', item.alt),
+          btn(
+            'Supprimer',
+            () => {
+              const confirm = btn(
+                'Confirmer la suppression',
+                async () => {
+                  confirm.disabled = true;
+                  try {
+                    await api('/gallery', { action: 'remove', id: item.id });
+                    dialog.close();
+                    await load('Visuel supprimé.');
+                  } catch (e) {
+                    if (dialog.open) show('Suppression non confirmée', el('p', e.message));
+                  }
+                },
+                'danger',
+              );
+              show(
+                'Supprimer ce visuel ?',
+                img.cloneNode(),
+                el('p', title + ' · ' + item.alt),
+                confirm,
+                btn('Annuler', () => dialog.close()),
+              );
+            },
+            'danger',
+          ),
+        );
+        grid.append(card);
+      }
+    }
+    target.append(btn('Gérer les campagnes reçues via Qemat →', () => select('ads')));
+  } catch {
+    if (tab === 'gallery' && version === requestId)
+      target.replaceChildren(el('p', 'Visuels indisponibles. Actualisez la page.'));
   }
 }
 $('#refresh').onclick = () => load();
