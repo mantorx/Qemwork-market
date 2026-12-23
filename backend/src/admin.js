@@ -12,6 +12,9 @@ const command = z.strictObject({
     'resolve',
     'display',
     'withdraw',
+    'reviewReport',
+    'resolveReport',
+    'dismissReport',
   ]),
 });
 const conflict = () => {
@@ -30,12 +33,19 @@ export async function overview(pool, url) {
   const counts = (
     await pool.query(`SELECT
  (SELECT count(*) FROM market.users WHERE status='ACTIVE') AS active,
+ (SELECT count(*) FROM market.public_listings WHERE mode='DIRECT') AS direct,
+ (SELECT count(*) FROM market.auctions WHERE status='OPEN' AND starts_at<=now() AND ends_at>now()) AS auctions,
+ (SELECT count(*) FROM market.bids) AS bids,
+ (SELECT count(*) FROM market.reports WHERE listing_id IS NOT NULL AND status IN ('OPEN','IN_REVIEW')) AS reports,
  (SELECT count(*) FROM market.listings WHERE status='REVIEW') AS review,
  (SELECT count(*) FROM market_private.inquiries WHERE kind='Assistance' AND state IN ('NEW','PROCESSING')) AS pending,
  (SELECT count(*) FROM market_private.inquiries WHERE state='LIVE') AS live`)
   ).rows[0];
   // Ne pas joindre les coordonnées et pièces des dossiers à la réponse générale.
   const lists = {
+    reports: await rows(`SELECT r.id,r.status,r.reason_code,r.created_at,l.title,l.id AS listing
+      FROM market.reports r JOIN market.listings l ON l.id=r.listing_id
+      ORDER BY (r.status IN ('OPEN','IN_REVIEW')) DESC,r.created_at DESC,r.id`),
     listings:
       await rows(`SELECT l.id,l.version,l.title,l.status,l.mode,l.condition,l.quantity,l.unit,l.description,w.asking_price,c.name AS city,l.created_at
    FROM market.listings l JOIN market.web_lots w ON l.id=w.listing_id JOIN market.cities c ON c.id=l.city_id
@@ -59,7 +69,26 @@ export async function overview(pool, url) {
 export async function decision(db, user, data, open) {
   const { id, action, version } = command.parse(data);
   let type;
-  if (action === 'approve' || action === 'reject') {
+  if (action.endsWith('Report')) {
+    type = 'report';
+    const state = {
+      reviewReport: 'IN_REVIEW',
+      resolveReport: 'RESOLVED',
+      dismissReport: 'DISMISSED',
+    }[action];
+    const result = await db.query(
+      `UPDATE market.reports r SET status=$2 FROM market.listings l
+      WHERE r.id=$1 AND l.id=r.listing_id AND r.status=$3 AND r.reporter_id<>$4 AND l.seller_id<>$4
+      RETURNING r.listing_id,r.reason_code`,
+      [id, state, state === 'IN_REVIEW' ? 'OPEN' : 'IN_REVIEW', user.id],
+    );
+    if (!result.rowCount) conflict();
+    const row = result.rows[0];
+    await db.query(
+      'INSERT INTO market.moderation_actions(report_id,moderator_id,listing_id,action,reason_code) VALUES($1,$2,$3,$4,$5)',
+      [id, user.id, row.listing_id, action, row.reason_code],
+    );
+  } else if (action === 'approve' || action === 'reject') {
     type = 'listing';
     const state = action === 'approve' ? 'PUBLISHED' : 'REJECTED';
     // OWASP A01 : limiter la décision aux lots en attente et interdire l’auto-approbation.

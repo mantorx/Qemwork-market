@@ -13,11 +13,15 @@ const tabs = {
   home: 'Vue d’ensemble',
   listings: 'Annonces',
   accounts: 'Utilisateurs',
+  reports: 'Signalements et litiges',
   support: 'Demandes Qemat',
   ads: 'Publicités',
   history: 'Historique',
 };
 const labels = {
+  OPEN: 'Ouvert',
+  IN_REVIEW: 'En examen',
+  DISMISSED: 'Classé sans suite',
   REVIEW: 'À vérifier',
   PUBLISHED: 'Publié',
   REJECTED: 'Refusé',
@@ -30,6 +34,9 @@ const labels = {
   RESOLVED: 'Clôturé',
 };
 const verbs = {
+  reviewReport: 'Prendre en charge',
+  resolveReport: 'Marquer comme résolu',
+  dismissReport: 'Classer sans suite',
   approve: 'Publier',
   reject: 'Refuser',
   disable: 'Suspendre',
@@ -140,6 +147,10 @@ function render() {
     ['review', 'Lots à vérifier', 'listings'],
     ['pending', 'Demandes à traiter', 'support'],
     ['live', 'Visuels en ligne', 'ads'],
+    ['direct', 'Ventes directes publiées', 'listings'],
+    ['auctions', 'Enchères en cours', 'listings'],
+    ['bids', 'Offres enregistrées', 'listings'],
+    ['reports', 'Dossiers ouverts', 'reports'],
   ];
   $('#metrics').replaceChildren(
     ...metrics.map(([key, label, name]) => {
@@ -176,6 +187,7 @@ function render() {
 const empty = {
   listings: 'Aucune annonce déposée. Les exemples du catalogue ne sont pas des annonces à modérer.',
   accounts: 'Aucun compte sur cette page.',
+  reports: 'Aucun signalement sur cette page.',
   support:
     'Aucune demande envoyée à l’équipe. Les conversations locales avec Qemat restent privées.',
   ads: 'Aucune campagne proposée. Les illustrations du carrousel ne sont pas des publicités clientes.',
@@ -242,6 +254,7 @@ function record(r, tab) {
     ),
   );
   row.append(copy);
+  if (tab === 'reports') copy.append(el('strong', r.reason_code));
   const state = r.status || r.state;
   if (state) row.append(el('span', labels[state] || state, 'tag'));
   if (tab === 'accounts' && !r.admin && r.status !== 'DELETED') {
@@ -308,6 +321,25 @@ function actionButton(r, action) {
 // Charger les détails sensibles à la demande, pas pour chaque ligne du tableau.
 async function inspect(r, tab) {
   const actions = el('div', '', 'actions');
+  if (tab === 'reports') {
+    try {
+      const info = await api('/report?id=' + r.id);
+      if (r.status === 'OPEN') actions.append(actionButton(r, 'reviewReport'));
+      if (r.status === 'IN_REVIEW')
+        actions.append(actionButton(r, 'resolveReport'), actionButton(r, 'dismissReport'));
+      show(
+        r.title,
+        el('strong', r.reason_code),
+        el('p', info.details),
+        el('small', 'Lot : ' + r.listing),
+        el('p', 'Clôturer le dossier ne retire pas le lot et ne déclenche aucun remboursement.'),
+        actions,
+      );
+    } catch {
+      show('Dossier indisponible', el('p', 'Accès refusé ou service indisponible.'));
+    }
+    return;
+  }
   if (tab === 'listings') {
     const img = el('img');
     img.src = '/api/admin/photo?id=' + r.id;

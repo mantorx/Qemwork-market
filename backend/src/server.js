@@ -25,6 +25,23 @@ db.on('error', (error) =>
 );
 // Injecter le pool dans le routeur permet de substituer une base isolée pour les tests.
 const server = createApp(db);
+// Relire les échéances au démarrage puis toutes les minutes, sans chevauchement local.
+let closing = false;
+async function closeDue() {
+  if (closing) return;
+  closing = true;
+  try {
+    await db.query('SELECT market.close_due_web()');
+  } catch (error) {
+    console.error('Clôture différée', error.code ?? error.name);
+  } finally {
+    closing = false;
+  }
+}
+server.once('listening', closeDue);
+const clock = setInterval(closeDue, 60000);
+clock.unref();
+server.once('close', () => clearInterval(clock));
 // Écouter sur la boucle locale : ce processus ne constitue pas un déploiement public HTTPS.
 server.listen(port, '127.0.0.1', () => console.log(`QemWork Market : http://127.0.0.1:${port}`));
 // Fermer le serveur avant le pool pour laisser finir les requêtes en cours.

@@ -389,6 +389,7 @@ async function load() {
       .map((l) => ({ ...l, ...byId.get(l.id) }));
     const changed = JSON.stringify(lots) !== JSON.stringify(next);
     account = session;
+    updateBell();
     lots = next;
     $('#account').textContent = account.email ? 'Mon compte' : 'Connexion';
     if (!ready) {
@@ -614,6 +615,7 @@ function details(l) {
           'Réservation et paiement en ligne indisponibles. Un message ne bloque pas le lot.',
           button('Me renseigner sur ce lot', () => contactLot(l), 'primary'),
         ]),
+    button('Signaler cette annonce', () => reportLot(l)),
     follow,
   );
 }
@@ -732,7 +734,7 @@ function bid(l) {
       [
         value,
         field(
-          'J’accepte les frais de 5 % et le délai de 48 h. En cas de non-paiement, priorité perdue et suspension de 3 jours sous réserve de recours.',
+          'Je comprends les frais de contact de 5 % et le délai prévu de 48 h. Paiement désactivé : aucun débit ni sanction automatique.',
           'checkbox',
         ),
       ],
@@ -998,6 +1000,8 @@ async function portfolio(side) {
         card.append(button('Reprendre la discussion', () => conversation(r, r.thread)));
       if (r.discussions > 1)
         card.append(button('Ouvrir la messagerie (' + r.discussions + ')', inbox));
+      if (r.discussions || r.reservation)
+        card.append(button('Déclarer un litige', () => reportLot(r, true)));
       return card;
     });
     modal(
@@ -1109,6 +1113,133 @@ function chat() {
   openQemat();
 }
 // Point de liaison avec data-action dans index.html : plusieurs boutons peuvent partager un même parcours.
+function updateBell() {
+  for (const bell of document.querySelectorAll('[data-action="activity"]')) {
+    let badge = bell.querySelector('.unread');
+    if (!badge) {
+      badge = el('span', '', 'unread');
+      bell.append(badge);
+    }
+    badge.hidden = !account.unread;
+    badge.textContent = account.unread > 99 ? '99+' : String(account.unread || 0);
+    bell.setAttribute('aria-label', 'Notifications : ' + (account.unread || 0) + ' non lues');
+  }
+}
+const reportStates = {
+  OPEN: 'Ouvert',
+  IN_REVIEW: 'En examen',
+  RESOLVED: 'Résolu',
+  DISMISSED: 'Classé sans suite',
+};
+async function reports() {
+  try {
+    const rows = await get('reports');
+    modal(
+      'Mes signalements',
+      ...(rows.length
+        ? rows.map(
+            (r) =>
+              r.title +
+              ' · ' +
+              r.reason_code +
+              ' · ' +
+              reportStates[r.status] +
+              ' · ' +
+              new Date(r.created_at).toLocaleDateString('fr-FR'),
+          )
+        : ['Aucun dossier.']),
+      button('Mon compte', actions.profile),
+    );
+  } catch {
+    modal('Signalements indisponibles', 'Reconnectez-vous ou réessayez plus tard.');
+  }
+}
+function reportLot(l, dispute = false) {
+  if (!account.email) return auth(false, () => reportLot(l, dispute));
+  const reason = choice('Motif', [
+    'Fraude',
+    'Annonce trompeuse',
+    'Produit dangereux',
+    'Litige',
+    'Autre',
+  ]);
+  if (dispute) reason.lastChild.value = 'Litige';
+  const details = el('label', 'Que s’est-il passé ?'),
+    area = el('textarea');
+  Object.assign(area, { required: true, maxLength: 1200, rows: 4 });
+  details.append(area);
+  modal(
+    dispute ? 'Déclarer un litige' : 'Signaler une annonce',
+    l.title,
+    'Décrivez les faits sans coordonnées, codes de paiement ni données sensibles.',
+    form([reason, details], 'Transmettre à la modération', async (reason, details) => {
+      await post('reports', { listing: l.id, reason, details });
+      modal(
+        'Dossier enregistré',
+        'Suivez son traitement dans votre compte.',
+        button('Mes signalements', reports),
+      );
+    }),
+  );
+}
+async function notifications() {
+  if (!account.email) return auth(false, notifications);
+  const titles = {
+    MESSAGE: 'Nouveau message',
+    BID: 'Nouvelle offre reçue',
+    LISTING_PUBLISHED: 'Annonce publiée',
+    LISTING_REJECTED: 'Annonce refusée',
+    AUCTION_WINNER: 'Meilleure offre retenue · paiement inactif',
+    AUCTION_CLOSED: 'Enchère clôturée avec offre',
+    AUCTION_NOT_WON: 'Enchère non remportée',
+    NO_BID: 'Enchère terminée sans offre',
+    REPORT_IN_REVIEW: 'Dossier en examen',
+    REPORT_RESOLVED: 'Dossier résolu',
+    REPORT_DISMISSED: 'Dossier classé sans suite',
+  };
+  try {
+    const rows = await get('notifications'),
+      ids = rows.filter((r) => !r.read_at).map((r) => r.id);
+    const cards = rows.map((r) => {
+      const kind = r.event_type;
+      const go =
+        kind === 'MESSAGE'
+          ? inbox
+          : kind.startsWith('REPORT_')
+            ? reports
+            : () =>
+                portfolio(['AUCTION_WINNER', 'AUCTION_NOT_WON'].includes(kind) ? 'buy' : 'sell');
+      return button(
+        (r.read_at ? '' : '● ') +
+          (titles[kind] || 'Mise à jour') +
+          ' · ' +
+          new Date(r.due_at).toLocaleString('fr-FR'),
+        go,
+      );
+    });
+    modal(
+      'Notifications',
+      ...(ids.length
+        ? [
+            form([], 'Marquer les alertes affichées comme lues', async () => {
+              await post('notifications/read', { ids });
+              account = await get('session');
+              updateBell();
+              await notifications();
+            }),
+          ]
+        : []),
+      ...(cards.length ? cards : ['Aucune notification.']),
+      button('Voir mon activité', actions.activity),
+    );
+  } catch {
+    modal(
+      'Notifications indisponibles',
+      'Réessayez plus tard.',
+      button('Réessayer', notifications),
+    );
+  }
+}
 const actions = {
   messages: inbox,
   home() {
@@ -1198,6 +1329,7 @@ const actions = {
         : button('Vérifier mon téléphone vendeur', sellerPhone),
       button('Messagerie', inbox),
       button('Activité', actions.activity),
+      button('Mes signalements', reports),
       button('Favoris sur cet appareil', actions.favorites),
       button('Abonnements', actions.subscriptions),
       form([], 'Se déconnecter', async () => {
@@ -1222,7 +1354,8 @@ for (const b of document.querySelectorAll('[data-action]'))
       location.href = action === 'search' ? '/#query' : '/';
       return;
     }
-    if (ready || ['chat', 'help', 'search', 'home'].includes(action)) actions[action]();
+    if (ready && action === 'activity') notifications();
+    else if (ready || ['chat', 'help', 'search', 'home'].includes(action)) actions[action]();
     else modal('Chargement', 'Le catalogue n’est pas encore disponible.');
   };
 if (location.search === '?auth=failed')

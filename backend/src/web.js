@@ -349,7 +349,10 @@ export function web(pool, provider = smsProvider(env)) {
         cookies.sid &&
         (await one(
           pool,
-          `SELECT u.id,c.email_verified_at,c.email_ciphertext,c.phone_verified_at,EXISTS(SELECT FROM market.user_roles WHERE user_id=u.id AND role='ADMIN') AS admin FROM market_private.auth_sessions s
+          `SELECT u.id,c.email_verified_at,c.email_ciphertext,c.phone_verified_at,
+          (SELECT count(*)::int FROM market.notifications n WHERE n.user_id=u.id AND channel='IN_APP'
+            AND due_at<=now() AND read_at IS NULL AND state IN ('PENDING','DONE')) AS unread,
+          EXISTS(SELECT FROM market.user_roles WHERE user_id=u.id AND role='ADMIN') AS admin FROM market_private.auth_sessions s
      JOIN market.users u ON s.user_id=u.id JOIN market_private.user_contacts c ON c.user_id=u.id
      WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() AND u.status='ACTIVE'`,
           [digest],
@@ -364,8 +367,20 @@ export function web(pool, provider = smsProvider(env)) {
           payments: paymentPolicy,
           sms: !!provider,
           admin: !!user?.admin,
+          unread: user?.unread ?? 0,
           reference: user?.id,
         });
+      if (req.method === 'GET' && ['/api/notifications', '/api/reports'].includes(path)) {
+        if (!user) fail(401, 'Connexion requise.');
+        const sql =
+          path === '/api/notifications'
+            ? `SELECT id,event_type,due_at,read_at FROM market.notifications WHERE user_id=$1
+           AND channel='IN_APP' AND due_at<=now() AND state IN ('PENDING','DONE')
+           ORDER BY (read_at IS NULL) DESC,due_at DESC LIMIT 50`
+            : `SELECT r.id,l.title,r.reason_code,r.status,r.created_at FROM market.reports r
+            JOIN market.listings l ON l.id=r.listing_id WHERE r.reporter_id=$1 ORDER BY r.created_at DESC LIMIT 50`;
+        return json(200, (await pool.query(sql, [user.id])).rows);
+      }
       if (req.method === 'GET' && path === '/api/payments/quote') {
         if (!user) fail(401, 'Connexion requise.');
         return json(200, await contactQuote(pool, user.id, url.searchParams.get('reservation')));
@@ -390,6 +405,16 @@ export function web(pool, provider = smsProvider(env)) {
       // OWASP A01 : le rôle vient de PostgreSQL, jamais du bouton affiché dans le navigateur.
       if (path.startsWith('/api/admin') && !user?.admin)
         return json(user ? 403 : 401, { error: 'Accès réservé à l’administration.' });
+      if (req.method === 'GET' && path === '/api/admin/report') {
+        const row = await one(
+          pool,
+          `SELECT r.details FROM market.reports r JOIN market.listings l ON l.id=r.listing_id
+          WHERE r.id=$1 AND r.reporter_id<>$2 AND l.seller_id<>$2`,
+          [z.uuid().parse(url.searchParams.get('id')), user.id],
+        );
+        if (!row) fail(404, 'Dossier indisponible.');
+        return json(200, { details: row.details ? open(row.details) : 'Sans commentaire.' });
+      }
       if (
         req.method === 'GET' &&
         [
@@ -671,6 +696,50 @@ export function web(pool, provider = smsProvider(env)) {
         return json(200, { ok: true, mailed });
       }
       if (!user) fail(401, 'Connectez-vous pour continuer.');
+      if (path === '/api/notifications/read') {
+        const { ids } = z.strictObject({ ids: z.array(z.uuid()).min(1).max(50) }).parse(data);
+        await pool.query(
+          `UPDATE market.notifications SET read_at=now() WHERE user_id=$1 AND id=ANY($2::uuid[])
+          AND channel='IN_APP' AND due_at<=now() AND read_at IS NULL AND state IN ('PENDING','DONE')`,
+          [user.id, ids],
+        );
+        return json(200, { ok: true });
+      }
+      if (path === '/api/reports') {
+        limit('reports:' + user.id, 5);
+        const v = z
+          .strictObject({
+            listing: z.uuid(),
+            reason: z.enum(['Fraude', 'Annonce trompeuse', 'Produit dangereux', 'Litige', 'Autre']),
+            details: text(1200),
+          })
+          .parse(data);
+        await transaction(pool, async (db) => {
+          // Une plainte privée sur un lot retiré exige un lien réel avec le lot.
+          const target = await one(
+            db,
+            `SELECT id FROM market.listings l WHERE id=$1 AND (
+            (status='PUBLISHED' AND seller_id<>$2) OR EXISTS(SELECT FROM market_private.threads t
+              WHERE t.listing=l.id AND $2 IN(t.buyer,l.seller_id)) OR EXISTS(SELECT FROM market.reservations r
+              WHERE r.listing_id=l.id AND $2 IN(r.buyer_id,r.seller_id))) FOR UPDATE`,
+            [v.listing, user.id],
+          );
+          if (!target) fail(404, 'Lot indisponible.');
+          if (
+            await one(
+              db,
+              "SELECT id FROM market.reports WHERE listing_id=$1 AND reporter_id=$2 AND status IN ('OPEN','IN_REVIEW')",
+              [v.listing, user.id],
+            )
+          )
+            fail(409, 'Un dossier est déjà ouvert pour ce lot.');
+          await db.query(
+            'INSERT INTO market.reports(listing_id,reporter_id,reason_code,details) VALUES($1,$2,$3,$4)',
+            [v.listing, user.id, v.reason, seal(v.details)],
+          );
+        });
+        return json(201, { ok: true });
+      }
       if (path === '/api/payments/attempts') {
         limit(ip + 'payment', 8);
         return json(201, await requestPayment(pool, user.id, data));

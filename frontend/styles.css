@@ -1486,6 +1486,11 @@ dialog .google {
     transition: none;
   }
 }
+[data-action='activity'] { position:relative; }
+.unread:not([hidden]) {
+  position:absolute; top:-4px; right:0; min-width:18px; padding:2px 4px;
+  background:#ad3613; color:white; border-radius:12px; font:700 11px/14px system-ui;
+}
 .portfolio-card {
   display: grid;
   gap: 8px;

@@ -28,6 +28,7 @@ try {
     '007_email',
     '008_seller',
     '009_phone',
+    '010_operations',
   ])
     await db.query(await readFile(new URL('../db/' + path + '.sql', import.meta.url), 'utf8'));
   pool = new pg.Pool({ database: name, max: 1 });
@@ -238,6 +239,32 @@ try {
   // Nouvelle fenêtre de quota pour la suite vendeur, sans relever les seuils du serveur.
   mock.timers.enable({ apis: ['Date'], now: Date.now() });
   mock.timers.tick(11 * 60 * 1000);
+  const notices = await call('notifications');
+  assert.ok(notices.some((n) => n.event_type === 'MESSAGE'));
+  assert.equal(notices.filter((n) => n.event_type === 'BID').length, 1);
+  cookie = buyer;
+  await call('notifications/read', { ids: notices.map((n) => n.id) });
+  const report = { listing: id, reason: 'Litige', details: 'Désaccord sur la quantité' };
+  await call('reports', report, 201);
+  await call('reports', report, 409);
+  const dossier = (await call('reports'))[0];
+  await call('admin/report?id=' + dossier.id, undefined, 403);
+  cookie = adminCookie;
+  const stats = (await call('admin')).counts;
+  assert.equal(stats.reports, '1');
+  assert.equal(stats.bids, '1');
+  assert.equal((await call('admin/report?id=' + dossier.id)).details, report.details);
+  await call('admin', { action: 'resolveReport', id: dossier.id }, 409);
+  await call('admin', { action: 'reviewReport', id: dossier.id });
+  await call('admin', { action: 'resolveReport', id: dossier.id });
+  cookie = buyer;
+  assert.equal((await call('reports'))[0].status, 'RESOLVED');
+  assert.ok((await call('notifications')).some((n) => n.event_type === 'REPORT_RESOLVED'));
+  cookie = activeSeller;
+  assert.equal((await call('session')).unread, notices.length);
+  await call('notifications/read', { ids: notices.map((n) => n.id) });
+  assert.equal((await call('session')).unread, 0);
+  console.log('OK alertes privées, compteur, litige, décisions et statistiques');
   await call('phone/start', { phone: 'invalid' }, 400);
   await call('phone/start', { phone: '600000003' });
   cookie = buyer;
@@ -379,6 +406,51 @@ try {
   assert.equal((await call('session')).email, null);
   await call('login', login, 401);
   await call('login', changed);
+  // Deux enchères passées uniquement dans la base éphémère, sans modifier l’horloge SQL.
+  for (const withOffer of [false, true]) {
+    const listing = randomUUID(),
+      auction = randomUUID();
+    await db.query(
+      `INSERT INTO market.listings(id,seller_id,category_id,city_id,title,condition,quantity,unit,mode,status)
+      SELECT $1,seller_id,category_id,city_id,title,condition,quantity,unit,mode,'PUBLISHED'
+      FROM market.listings WHERE id=$2`,
+      [listing, id],
+    );
+    await db.query(
+      'INSERT INTO market.web_lots(listing_id,lat,lng,asking_price) VALUES($1,4,9,50000)',
+      [listing],
+    );
+    await db.query(
+      `INSERT INTO market.auctions(id,listing_id,seller_id,status,starting_price_xaf,increment_xaf,starts_at,ends_at,policy_id)
+      SELECT $1,$2,seller_id,'OPEN',50000,5000,now()-interval '2 hours',now()-interval '1 minute',policy_id
+      FROM market.auctions WHERE id=$3`,
+      [auction, listing, item.auction],
+    );
+    if (withOffer)
+      await db.query(
+        `INSERT INTO market.bids(auction_id,seller_id,bidder_id,amount_xaf,request_key,accepted_at)
+      VALUES($1,$2,$3,50000,$4,now()-interval '10 minutes')`,
+        [auction, sellerId, session.reference, randomUUID()],
+      );
+    assert.equal((await pool.query('SELECT market.close_due_web() AS n')).rows[0].n, 1);
+    assert.equal((await pool.query('SELECT market.close_due_web() AS n')).rows[0].n, 0);
+    assert.equal(
+      (await db.query('SELECT status FROM market.auctions WHERE id=$1', [auction])).rows[0].status,
+      withOffer ? 'WINNER_RESERVED' : 'CLOSED_NO_BID',
+    );
+  }
+  cookie = buyer;
+  assert.ok((await call('notifications')).some((n) => n.event_type === 'AUCTION_WINNER'));
+  assert.equal(
+    (
+      await db.query(
+        "SELECT count(*)::int AS n FROM market.notifications WHERE state='PENDING' AND (channel<>'IN_APP' OR event_type='AUCTION_FEE_REMINDER')",
+      )
+    ).rows[0].n,
+    0,
+  );
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM market.fee_payments')).rows[0].n, 0);
+  console.log('OK clôture rejouable avec et sans offre, aucun paiement ni rappel actif');
   console.log(
     'OK confirmation, récupération, usage unique, sessions et alerte vendeur sans doublon (transport isolé)',
   );

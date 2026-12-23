@@ -46,3 +46,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 15. Avancer sur le téléphone vendeur et la préparation de la vente directe ; prestataires à confirmer avant activation.
 
 16. Option 3 : préparer l’architecture des paiements sans choisir de prestataire ni activer les transactions.
+
+17. Ajouter notifications internes, clôture automatique sans paiement, signalements et litiges, statistiques administratives.
