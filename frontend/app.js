@@ -617,6 +617,27 @@ function details(l) {
     follow,
   );
 }
+// Consultation seule : aucun formulaire de paiement ou de saisie de code Mobile Money.
+async function showQuote(r) {
+  const back = button('Mes achats', () => portfolio('buy'));
+  try {
+    const quote = await get('payments/quote?reservation=' + encodeURIComponent(r.reservation_id));
+    modal(
+      'Détail des frais',
+      el('strong', r.title),
+      'Prix du bien entre particuliers : ' + money(quote.base),
+      el('strong', 'Frais de contact (' + quote.rate / 100 + ' %) : ' + money(quote.amount)),
+      'Échéance : ' + new Date(quote.deadline).toLocaleString('fr-FR'),
+      quote.eligible
+        ? 'Encaissement indisponible.'
+        : 'Cette réservation ne permet pas de règlement.',
+      'Ce devis ne vaut pas reçu. Ne communiquez jamais votre code Mobile Money.',
+      back,
+    );
+  } catch {
+    modal('Devis indisponible', 'Actualisez vos achats ou reconnectez-vous.', back);
+  }
+}
 async function directSummary(l) {
   if (!account.email) return auth(false, () => directSummary(l));
   try {
@@ -958,6 +979,7 @@ async function portfolio(side) {
           );
       }
       if (r.reservation) {
+        if (buying && r.reservation_id) card.append(button('Détail des frais', () => showQuote(r)));
         card.append(
           el('span', 'Réservation : ' + labels[r.reservation]),
           el(

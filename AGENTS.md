@@ -44,3 +44,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 14. Poursuivre la gestion vendeur : modification, retrait, disponibilité du lot et historique.
 
 15. Avancer sur le téléphone vendeur et la préparation de la vente directe ; prestataires à confirmer avant activation.
+
+16. Option 3 : préparer l’architecture des paiements sans choisir de prestataire ni activer les transactions.

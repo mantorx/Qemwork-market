@@ -1,6 +1,7 @@
 // Frontière métier : lire la session, valider le corps HTTP et appeler les opérations autorisées.
 import { adminRead, decision } from './admin.js';
 import { phoneRoutes, smsProvider } from './phone.js';
+import { contactQuote, paymentPolicy, requestPayment } from './payments.js';
 import { uploads, sanitize } from './attachments.js';
 import { z } from 'zod';
 import nodemailer from 'nodemailer';
@@ -360,10 +361,15 @@ export function web(pool, provider = smsProvider(env)) {
           mail: !!smtp,
           verified: !!user?.email_verified_at,
           phoneVerified: !!user?.phone_verified_at,
+          payments: paymentPolicy,
           sms: !!provider,
           admin: !!user?.admin,
           reference: user?.id,
         });
+      if (req.method === 'GET' && path === '/api/payments/quote') {
+        if (!user) fail(401, 'Connexion requise.');
+        return json(200, await contactQuote(pool, user.id, url.searchParams.get('reservation')));
+      }
       // Lecture seule : vérifier le lot à nouveau, sans bloquer le stock ni créer de devis contractuel.
       if (req.method === 'GET' && path === '/api/direct-summary') {
         if (!user) fail(401, 'Connexion requise.');
@@ -446,7 +452,8 @@ export function web(pool, provider = smsProvider(env)) {
             CASE WHEN l.seller_id=$1 THEN l.description END AS description,
             CASE WHEN l.seller_id=$1 THEN w.asking_price END AS asking_price,
             a.ends_at,a.status AS auction_state,
-            b.best,b.mine,t.thread,t.discussions,r.state AS reservation,r.deadline_at,r.fee_xaf
+            b.best,b.mine,t.thread,t.discussions,r.state AS reservation,r.deadline_at,r.fee_xaf,
+            CASE WHEN $2='buy' THEN r.id END AS reservation_id
           FROM involved i JOIN market.listings l ON l.id=i.id
           LEFT JOIN market.web_lots w ON w.listing_id=l.id
           LEFT JOIN LATERAL (
@@ -463,7 +470,7 @@ export function web(pool, provider = smsProvider(env)) {
             WHERE h.listing=l.id AND (h.buyer=$1 OR l.seller_id=$1)
           ) t ON true
           LEFT JOIN LATERAL (
-            SELECT x.state,x.deadline_at,x.created_at,q.fee_xaf FROM market.reservations x
+            SELECT x.id,x.state,x.deadline_at,x.created_at,q.fee_xaf FROM market.reservations x
             JOIN market.fee_quotes q ON q.reservation_id=x.id
             WHERE x.listing_id=l.id AND $1 IN (x.buyer_id,x.seller_id)
             ORDER BY x.created_at DESC LIMIT 1
@@ -664,6 +671,10 @@ export function web(pool, provider = smsProvider(env)) {
         return json(200, { ok: true, mailed });
       }
       if (!user) fail(401, 'Connectez-vous pour continuer.');
+      if (path === '/api/payments/attempts') {
+        limit(ip + 'payment', 8);
+        return json(201, await requestPayment(pool, user.id, data));
+      }
       if (path === '/api/phone/start' || path === '/api/phone/check')
         return json(200, await verifyPhone(path, data, user, digest, ip));
       if (path === '/api/messages') {

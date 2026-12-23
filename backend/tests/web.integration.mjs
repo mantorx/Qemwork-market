@@ -108,6 +108,8 @@ try {
   const login = { email: 'qa@example.invalid', password: randomBytes(20).toString('hex') };
   await call('admin', undefined, 401);
   await call('portfolio?side=buy', undefined, 401);
+  await call('payments/quote?reservation=' + randomUUID(), undefined, 401);
+  await call('payments/attempts', {}, 401);
   assert.equal((await call('register', login)).mailed, true);
   const verification = mailbox.at(-1).text.match(/[0-9]{8}/)[0];
   await call('verify', { code: '00000000' }, 400);
@@ -314,6 +316,42 @@ try {
     'OK stock, modération versionnée, retrait, remise en vente, historique privé et enchère protégée',
   );
   // Sans offre, retirer l’annonce doit également fermer l’enchère associée.
+  // Réservation créée exclusivement dans la base éphémère, hors de l’API publique.
+  cookie = adminCookie;
+  await call('admin', { action: 'approve', id: direct.id, version: 4 });
+  cookie = buyer;
+  const session = await call('session');
+  assert.equal(session.payments.enabled, false);
+  const reservation = (
+    await db.query('SELECT market.reserve_direct($1,$2,4,$3) AS id', [
+      direct.id,
+      session.reference,
+      randomUUID(),
+    ])
+  ).rows[0].id;
+  const urlQuote = 'payments/quote?reservation=' + reservation;
+  const quote = await call(urlQuote);
+  assert.equal(quote.payable, false);
+  assert.equal(quote.eligible, true);
+  assert.equal(Number(quote.amount), 4000);
+  assert.equal(quote.currency, 'XAF');
+  assert.equal(
+    (await call('portfolio?side=buy')).find((r) => r.id === direct.id).reservation_id,
+    reservation,
+  );
+  const attempt = { reservation, key: randomUUID() };
+  await call('payments/attempts', { ...attempt, amount: 1 }, 400);
+  await call('payments/attempts', attempt, 503);
+  await call('payments/attempts', attempt, 503);
+  cookie = activeSeller;
+  await call(urlQuote, undefined, 404);
+  await call('payments/attempts', attempt, 404);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM market.fee_payments')).rows[0].n, 0);
+  assert.equal(
+    (await db.query('SELECT count(*)::int AS n FROM market.contact_grants')).rows[0].n,
+    0,
+  );
+  console.log('OK devis acheteur, refus de paiement, aucun encaissement ni accès au contact');
   const unsold = await call('publish', lot, 201);
   cookie = adminCookie;
   await call('admin', { action: 'approve', id: unsold.id, version: 1 });
