@@ -52,3 +52,5 @@ Restitution chronologique condensée et expurgée, pas un verbatim. Le message c
 18. Gérer les expirations sans sanction en mode sans prestataire et rejouer la recette générale V1 avant déploiement.
 
 19. Gérer les deux séries de photos depuis la console, contrôler le code et sa documentation de sécurité, garder les secrets et les appels aux services côté serveur.
+
+20. Simuler une mise en production Docker locale et isolée, sans modifier la confiance système ni publier sur Internet.

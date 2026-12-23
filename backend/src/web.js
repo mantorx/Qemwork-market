@@ -19,6 +19,7 @@ import {
 } from 'node:crypto';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
+import { isIP } from 'node:net';
 
 const env = process.env,
   hash = (x) => createHash('sha256').update(x).digest();
@@ -266,7 +267,9 @@ export function web(pool, provider = smsProvider(env)) {
   }
   return async (req, res, url, json) => {
     const path = url.pathname,
-      ip = req.socket.remoteAddress;
+      // L’en-tête est réécrit par Caddy ; le serveur local ne lui fait jamais confiance.
+      ip = env.CONTAINER_PROXY === 'caddy' && isIP(req.headers['x-qem-client'])
+        ? req.headers['x-qem-client'] : req.socket.remoteAddress;
     const cookies = Object.fromEntries(
       (req.headers.cookie || '').split('; ').map((v) => v.split('=')),
     );

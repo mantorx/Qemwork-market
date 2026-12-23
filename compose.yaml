@@ -1,0 +1,76 @@
+name: qemwork-v1-preprod
+services:
+  keys:
+    image: qemwork-v1-web:local
+    build:
+      context: .
+      target: web
+    user: "0:0"
+    command: ["node", "/app/deploy/keys.mjs"]
+    network_mode: none
+    volumes:
+      - db_private:/run/db-private
+      - web_private:/run/web-private
+  db:
+    build:
+      context: .
+      target: database
+    depends_on:
+      keys:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: qem_preprod
+      POSTGRES_PASSWORD_FILE: /run/db-private/owner
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - db_private:/run/db-private:ro
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U postgres -d qem_preprod -Atqc 'SELECT count(*) FROM market.gallery' >/dev/null && pg_isready -h 127.0.0.1 -U postgres -d qem_preprod"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  web:
+    image: qemwork-v1-web:local
+    pull_policy: never
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ORIGIN: https://localhost:8443
+      CONTAINER_PROXY: caddy
+      PORT: "3000"
+    volumes:
+      - web_private:/run/web-private:ro
+    networks: [private, edge]
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  proxy:
+    image: caddy:2-alpine
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+    networks: [edge]
+networks:
+  edge: {}
+  private:
+    internal: true
+volumes:
+  pgdata:
+  db_private:
+  web_private:
+  tls:

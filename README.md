@@ -96,3 +96,17 @@ HTTP 200 sans débordement horizontal à 375 et 1440 px : accueil, sécurité, j
 ### Galerie et frontière réseau — migration 012
 Administration → Photos de l’accueil : ajouter un JPEG, PNG ou WebP fixe de 3 Mo maximum, renseigner la description, prévisualiser puis publier. Supprimer après confirmation. Chaque emplacement accepte 12 visuels manuels, illustrations initiales comprises. Actualiser le marché pour voir le résultat. Les campagnes Qemat en diffusion se retirent séparément dans Publicités. Supprimer une illustration d’origine la retire du carrousel, pas des articles ni des fichiers partagés. Une photo importée est supprimée de la table.
 GET /api/gallery : métadonnées publiques des deux séries. GET /api/visual?id=UUID : image WebP. POST /api/admin/gallery : {action:add,area:hero ou ad,alt,image en base64} ou {action:remove,id}. Session ADMIN active et origine contrôlées ; conversion sans métadonnées, suppression et journalisation transactionnelles. GET /api/tiles/{z}/{x}/{y}.png : fond de carte via serveur, pas de destination personnalisable.
+
+## Préproduction Docker locale — V1
+Sous Windows avec Docker Desktop (conteneurs Linux) et Node 24, double-cliquer sur [Preproduction.cmd](Preproduction.cmd). Le lanceur construit les images, attend les services, vérifie le certificat et ouvre Edge ou Chrome dans un profil temporaire. Fermer la fenêtre efface ce profil ; les comptes créés restent dans la base Docker. Aucune autorité installée dans Windows. Le navigateur habituel peut afficher un avertissement : utiliser le lanceur plutôt que désactiver la sécurité TLS.
+
+Depuis la racine :
+- Démarrer ou reconstruire : docker compose up --build -d --wait --wait-timeout 120
+- Vérifier : docker compose ps ; node deploy/smoke.mjs
+- Ouvrir sous Windows : node deploy/preview.mjs
+- Arrêter en gardant les données : docker compose stop
+- Reprendre sans reconstruire : docker compose up -d --wait
+
+Caddy publie uniquement sur la boucle locale : http://127.0.0.1:8080 redirige vers https://localhost:8443. Le serveur Node non privilégié et PostgreSQL 19 ne publient aucun port. Le proxy écrase l’en-tête de limitation de débit ; ne jamais exposer directement le serveur en mode CONTAINER_PROXY=caddy. Le contrat HTTP reste inchangé. Les cookies sont Secure. Aucun prestataire de paiement ni identifiant externe de développement importé.
+
+Le service keys se termine normalement avec le code 0. Les volumes pgdata, db_private, web_private et tls doivent être conservés ensemble. Ne pas supprimer les volumes : perte des données ou des clés. Les scripts SQL 001 à 012 ne sont exécutés que sur un volume neuf ; une reconstruction ne migre pas une base existante. Aucun compte précréé. Pour un essai d’administration, suivre la procédure d’habilitation V1 sur la base qem_preprod du conteneur db, jamais sur celle du poste. Cette installation locale ne constitue ni une sauvegarde ni un déploiement Internet.

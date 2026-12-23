@@ -45,8 +45,9 @@ server.once('listening', closeDue);
 const clock = setInterval(closeDue, 60000);
 clock.unref();
 server.once('close', () => clearInterval(clock));
-// Écouter sur la boucle locale : ce processus ne constitue pas un déploiement public HTTPS.
-server.listen(port, '127.0.0.1', () => console.log(`QemWork Market : http://127.0.0.1:${port}`));
+// Dans Compose, seul Caddy publie des ports sur le poste. Hors conteneur : boucle locale.
+const host = process.env.CONTAINER_PROXY === 'caddy' ? '0.0.0.0' : '127.0.0.1';
+server.listen(port, host, () => console.log('QemWork Market : serveur prêt sur le port', port));
 // Fermer le serveur avant le pool pour laisser finir les requêtes en cours.
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () =>
